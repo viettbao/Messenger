@@ -138,21 +138,40 @@ struct UnifiedInboxView: View {
             if store.unifiedConversations.isEmpty && store.isLoadingThreads {
                 ThreadListSkeletonView(count: 9, isCompact: store.bubbleDensity == .compact)
             } else if store.unifiedConversations.isEmpty {
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
                             .fill(ObsidianTokens.surfaceContainer(colorScheme))
                             .overlay {
-                                Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+                                    .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                             }
-                        SolarIcon(name: .inboxIn, size: 20)
+                        SolarIcon(name: .chatRoundDots, size: 20)
                             .foregroundStyle(ObsidianTokens.outline(colorScheme))
                     }
                     .frame(width: 44, height: 44)
-                    Text(store.l10n.inbox.noConversations)
-                        .font(.googleSans(size: 12.5, weight: .medium))
-                        .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: 4) {
+                        Text(store.l10n.inbox.noConversations)
+                            .font(.googleSans(size: 13.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                            .multilineTextAlignment(.center)
+                        Text(store.l10n.isVietnamese
+                             ? "Thử đổi bộ lọc hoặc đồng bộ lại các kênh."
+                             : "Try changing the filter or syncing again.")
+                            .font(.googleSans(size: 12))
+                            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                            .multilineTextAlignment(.center)
+                    }
+                    Button {
+                        store.syncConnectedProviders()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 11.5, weight: .medium))
+                            Text(store.l10n.isVietnamese ? "Đồng bộ lại" : "Sync again")
+                        }
+                    }
+                    .buttonStyle(ObsidianSecondaryButtonStyle(height: 32, horizontalPadding: 14))
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

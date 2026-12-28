@@ -7,27 +7,27 @@ enum ObsidianTokens {
     // MARK: - Surfaces (SwiftUI)
 
     static func surfaceLowest(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x121214) : Color(hex: 0xEEF0F4)
+        scheme == .dark ? Color(hex: 0x18181C) : Color(hex: 0xEEF0F4)
     }
 
     static func surface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x18181B) : Color(hex: 0xF8F9FB)
+        scheme == .dark ? Color(hex: 0x1F1F25) : Color(hex: 0xF8F9FB)
     }
 
     static func surfaceLow(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x1F1F23) : Color(hex: 0xFFFFFF)
+        scheme == .dark ? Color(hex: 0x26262E) : Color(hex: 0xFFFFFF)
     }
 
     static func surfaceContainer(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x26262B) : Color(hex: 0xF1F3F6)
+        scheme == .dark ? Color(hex: 0x2F2F38) : Color(hex: 0xF1F3F6)
     }
 
     static func surfaceHigh(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x2E2E34) : Color(hex: 0xE6E9EF)
+        scheme == .dark ? Color(hex: 0x393944) : Color(hex: 0xE6E9EF)
     }
 
     static func surfaceHighest(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x383840) : Color(hex: 0xD9DDE5)
+        scheme == .dark ? Color(hex: 0x444451) : Color(hex: 0xD9DDE5)
     }
 
     // MARK: - Content & Borders (SwiftUI)
@@ -45,7 +45,7 @@ enum ObsidianTokens {
     }
 
     static func outlineVariant(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x2D2D33) : Color(hex: 0xDDE1E8)
+        scheme == .dark ? Color(hex: 0x363640) : Color(hex: 0xDDE1E8)
     }
 
     // MARK: - Accents & Semantic Colors (SwiftUI)
@@ -68,15 +68,15 @@ enum ObsidianTokens {
     // MARK: - AppKit NSColor Equivalents
 
     static func nsSurfaceLow(_ isDark: Bool) -> NSColor {
-        isDark ? NSColor(hex: 0x1F1F23) : NSColor(hex: 0xFFFFFF)
+        isDark ? NSColor(hex: 0x26262E) : NSColor(hex: 0xFFFFFF)
     }
 
     static func nsSurfaceContainer(_ isDark: Bool) -> NSColor {
-        isDark ? NSColor(hex: 0x26262B) : NSColor(hex: 0xF1F3F6)
+        isDark ? NSColor(hex: 0x2F2F38) : NSColor(hex: 0xF1F3F6)
     }
 
     static func nsSurfaceHigh(_ isDark: Bool) -> NSColor {
-        isDark ? NSColor(hex: 0x2E2E34) : NSColor(hex: 0xE6E9EF)
+        isDark ? NSColor(hex: 0x393944) : NSColor(hex: 0xE6E9EF)
     }
 
     static func nsOnSurface(_ isDark: Bool) -> NSColor {
@@ -92,7 +92,7 @@ enum ObsidianTokens {
     }
 
     static func nsOutlineVariant(_ isDark: Bool) -> NSColor {
-        isDark ? NSColor(hex: 0x2D2D33) : NSColor(hex: 0xDDE1E8)
+        isDark ? NSColor(hex: 0x363640) : NSColor(hex: 0xDDE1E8)
     }
 
     static let nsPrimary = NSColor(hex: 0xB4CCEE)

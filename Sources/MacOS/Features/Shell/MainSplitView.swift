@@ -743,51 +743,55 @@ struct MainSplitView: View {
     private var emptyDetailState: some View {
         let isVietnamese = store.l10n.noThreadSelected.lowercased().contains("chưa")
         let subtitle = isVietnamese
-            ? "Chọn một cuộc trò chuyện ở cột bên trái hoặc nhấn phím tắt để tìm nhanh tin nhắn."
-            : "Pick a conversation on the left or press the shortcut to quickly jump to a chat."
-        let searchLabel = isVietnamese ? "Tìm kiếm (⌘K)" : "Search (⌘K)"
+            ? "Chọn một cuộc trò chuyện bên trái hoặc tìm nhanh tin nhắn từ mọi kênh."
+            : "Pick a conversation on the left or quickly find messages across all channels."
+        let searchLabel = isVietnamese ? "Tìm kiếm" : "Search"
         let newMessageLabel = isVietnamese ? "Tin nhắn mới" : "New message"
         let quickFindLabel = isVietnamese ? "Tìm nhanh" : "Quick find"
         let closeChatLabel = isVietnamese ? "Đóng chat" : "Close chat"
 
         return VStack(spacing: 0) {
-            // Circular Cobalt Icon Badge (matching Stitch v2 23:23)
+            // Rounded-square Cobalt Icon Badge (matching Stitch EmptyState.html)
             ZStack {
-                Circle()
+                RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
                     .fill(ObsidianTokens.primaryContainer)
-                SolarIcon(name: .chatRoundDots, size: 26)
+                SolarIcon(name: .chatRoundDots, size: 24)
                     .foregroundStyle(ObsidianTokens.onPrimaryContainer)
                     .accessibilityHidden(true)
             }
-            .frame(width: 56, height: 56)
+            .frame(width: 52, height: 52)
             .padding(.bottom, 18)
 
             // Title & Subtitle
             Text(store.l10n.noThreadSelected)
-                .font(.googleSans(size: 22, weight: .semibold))
+                .font(.googleSans(size: 21, weight: .semibold))
                 .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                 .multilineTextAlignment(.center)
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
 
             Text(subtitle)
-                .font(.googleSans(size: 13.5, weight: .regular))
+                .font(.googleSans(size: 13, weight: .regular))
                 .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
-                .padding(.bottom, 24)
+                .frame(maxWidth: 320)
+                .padding(.bottom, 22)
 
-            // Action Buttons (synced with Stitch button styles + hover states)
-            HStack(spacing: 12) {
+            // Action Buttons
+            HStack(spacing: 10) {
                 Button {
                     store.showQuickSwitcher = true
                 } label: {
-                    HStack(spacing: 8) {
-                        SolarIcon(name: .magnifier, size: 15)
-                            .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
+                    HStack(spacing: 7) {
+                        SolarIcon(name: .magnifier, size: 14)
+                            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         Text(searchLabel)
+                        Text("⌘K")
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(ObsidianTokens.outline(colorScheme))
                     }
                 }
-                .buttonStyle(ObsidianSecondaryButtonStyle())
+                .buttonStyle(ObsidianSecondaryButtonStyle(height: 36, horizontalPadding: 14))
 
                 Button {
                     let providers = store.connectedProviders
@@ -795,56 +799,49 @@ struct MainSplitView: View {
                         store.openNewChat(for: first)
                     }
                 } label: {
-                    Text(newMessageLabel)
+                    HStack(spacing: 7) {
+                        SolarIcon(name: .penNewSquare, size: 14)
+                        Text(newMessageLabel)
+                    }
                 }
-                .buttonStyle(ObsidianPrimaryButtonStyle(horizontalPadding: 18))
+                .buttonStyle(ObsidianPrimaryButtonStyle(height: 36, horizontalPadding: 16))
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, 22)
 
-            // Shortcut Hint Grid
+            // Subtle Hairline + Inline Shortcut Hints (floating directly on canvas)
             Rectangle()
                 .fill(ObsidianTokens.outlineVariant(colorScheme))
-                .frame(height: 1)
-                .padding(.bottom, 12)
+                .frame(width: 280, height: 1)
+                .padding(.bottom, 14)
 
-            HStack(spacing: 8) {
-                emptyShortcutTile(label: quickFindLabel, key: "⌘K")
-                emptyShortcutTile(label: closeChatLabel, key: "Esc")
+            HStack(spacing: 14) {
+                emptyShortcutHint(key: "⌘K", label: quickFindLabel)
+                Text("·")
+                    .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                emptyShortcutHint(key: "Esc", label: closeChatLabel)
             }
-        }
-        .padding(28)
-        .frame(maxWidth: 420)
-        .background(
-            ObsidianTokens.surfaceLow(colorScheme),
-            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)
-                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
         }
         .padding(24)
     }
 
-    private func emptyShortcutTile(label: String, key: String) -> some View {
-        HStack {
-            Text(label)
-                .font(.googleSans(size: 12, weight: .medium))
-                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
-            Spacer(minLength: 8)
+    private func emptyShortcutHint(key: String, label: String) -> some View {
+        HStack(spacing: 6) {
             Text(key)
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity)
-        .background(
-            ObsidianTokens.surfaceContainer(colorScheme),
-            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
-                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+            Text(label)
+                .font(.googleSans(size: 12, weight: .regular))
+                .foregroundStyle(ObsidianTokens.outline(colorScheme))
         }
     }
 }
