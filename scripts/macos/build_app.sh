@@ -108,15 +108,21 @@ if [[ ! -s "$LOGO_PATH" ]]; then
 fi
 rm -rf "$ICONSET_DIR"
 mkdir -p "$ICONSET_DIR"
+# Add transparent margin so the Dock icon matches standard macOS icon sizing (~80% content).
+PADDED_LOGO="$BUILD_DIR/AppIcon-padded.png"
+LOGO_SIZE="$(sips -g pixelWidth "$LOGO_PATH" | awk '/pixelWidth/{print $2}')"
+PADDED_SIZE="$((LOGO_SIZE * 100 / 80))"
+sips --padToHeightWidth "$PADDED_SIZE" "$PADDED_SIZE" "$LOGO_PATH" --out "$PADDED_LOGO" >/dev/null
 for icon_size in 16 32 128 256 512; do
     for scale in 1 2; do
         suffix=""
         if [[ "$scale" == 2 ]]; then suffix="@2x"; fi
         pixels=$((icon_size * scale))
-        sips -z "$pixels" "$pixels" "$LOGO_PATH" \
+        sips -z "$pixels" "$pixels" "$PADDED_LOGO" \
             --out "$ICONSET_DIR/icon_${icon_size}x${icon_size}${suffix}.png" >/dev/null
     done
 done
+rm -f "$PADDED_LOGO"
 iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
 if [[ ! -s "$RESOURCES_DIR/AppIcon.icns" ]]; then
     echo "App icon generation failed." >&2
