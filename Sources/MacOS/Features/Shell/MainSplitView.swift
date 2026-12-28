@@ -78,477 +78,566 @@ struct MainSplitView: View {
     }
 
     var body: some View {
+        secondaryOverlayHost
+            .errorToast(message: activeErrorToastMessage, onDismiss: clearErrorToastMessages)
+            .onDisappear {
+                panelAnimationTask?.cancel()
+                panelAnimationTask = nil
+            }
+            .environment(actionMenu)
+            .environment(reactionPicker)
+    }
+
+    private var configuredRoot: some View {
+        rootContent
+            .zaloFloatingCallHost(store: store)
+            .modifier(ZaloAccountLoginPresenter(store: store))
+            .onReceive(NotificationCenter.default.publisher(for: .zaloCallAgain)) { notification in
+                guard store.activeProviderID == .zalo, let id = store.selectedThreadID else { return }
+                store.zaloSession?.zaloCalls.dial(threadID: id, title: store.activeThread?.title ?? "Zalo",
+                    avatar: store.activeThread?.avatarURL ?? "", video: notification.object as? Bool ?? false)
+            }
+            .task(id: "\(store.activeProviderID.rawValue):\(store.selectedThreadID ?? "")") {
+                guard store.activeProviderID == .messenger, let threadID = store.selectedThreadID else { return }
+                while !Task.isCancelled {
+                    _ = try? await store.threadNicknames(threadID: threadID, refresh: true)
+                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                }
+            }
+            .ignoresSafeArea(.container, edges: .top)
+            .environment(\.conversationInteractionEnabled, !isRootModalPresented)
+            .allowsHitTesting(!isRootModalPresented)
+            .disabled(isRootModalPresented)
+            .accessibilityHidden(isRootModalPresented)
+            .onChange(of: isRootModalPresented, initial: true) { _, blocked in
+                OverlayOcclusionRegistry.shared.setModalBlocked(blocked, id: "mainSplitView.modal")
+            }
+    }
+
+    private var primaryOverlayHost: some View {
+        configuredRoot
+            .background { windowBackground }
+            .overlay(alignment: .top) { headerOverlay }
+            .overlay { connectModalOverlay }
+            .modifier(ConnectModalStateObserver(store: store, selected: $modalProvider,
+                                                movingForward: $modalMovingForward, isPresented: $showConnectModal))
+            .overlay { reactionAndProfileOverlay }
+            .overlay { settingsOverlay }
+            .animation(.easeInOut(duration: 0.18), value: isSettingsPresented)
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            .animation(.easeInOut(duration: 0.22), value: store.authState == .ready)
+    }
+
+    private var secondaryOverlayHost: some View {
+        primaryOverlayHost
+            .overlay { quickSwitcherOverlay }
+            .animation(.easeInOut(duration: 0.16), value: store.showQuickSwitcher)
+            .overlay { newChatOverlay }
+            .animation(.easeInOut(duration: 0.16), value: store.showNewChatSheet)
+            .onChange(of: store.showNewChatSheet) { _, isShown in
+                if !isShown {
+                    store.finishNewChatSheetDismissal()
+                }
+            }
+            .overlay { restoreSheetOverlay }
+            .animation(.easeInOut(duration: 0.16), value: store.showRestoreSheet)
+            .overlay { forwardMessageOverlay }
+            .overlay { unsendConfirmOverlay }
+            .overlay { AppActionMenuLayer(controller: actionMenu) }
+            .overlay { ReactionPickerLayer(controller: reactionPicker) }
+    }
+
+    @ViewBuilder
+    private var rootContent: some View {
         ZStack {
             if !store.hasConnectedAccount {
                 ProviderConnectCarousel(store: store, selected: $loginProvider, movingForward: $loginMovingForward)
                     .transition(.opacity)
             } else {
-                ZStack {
-                    GeometryReader { splitGeo in
-                        let isUnified = store.route == .unified
-                        let isZaloContacts = !isUnified && store.activeProviderID == .zalo && store.selectedFolder == .contacts
-                        let hasSelectedChat = store.selectedThreadID != nil || store.activeHeader != nil
-                        let showInfo = !isZaloContacts && store.showThreadInfo && hasSelectedChat
-                        let _ = AppFontManager.shared.activeFontID
-                        let activeHeaderTitle = isUnified
-                            ? store.allInboxTitle
-                            : store.l10n.folderTitle(store.selectedFolder)
-                        let hasCollapseButton = isUnified
-                            ? (store.selectedConversationID != nil)
-                            : (hasSelectedChat || isZaloContacts)
-                        let minSidebarWidth = SidebarLayoutMetrics.minimumWidth(
-                            title: activeHeaderTitle,
-                            showsChevron: !isUnified,
-                            trailingButtonCount: hasCollapseButton ? 3 : 2
-                        )
-                        let targetRailWidth: CGFloat = isNavRailExpanded ? 190 : 50
-                        let targetInfoWidth: CGFloat = showInfo ? 296 : 0
-                        let maxSidebarWidth = SidebarLayoutMetrics.maximumWidth(
-                            availableWidth: splitGeo.size.width,
-                            railWidth: targetRailWidth,
-                            infoWidth: targetInfoWidth,
-                            minWidth: minSidebarWidth
-                        )
-                        let effectiveSidebarWidth = min(maxSidebarWidth, max(minSidebarWidth, sidebarWidth))
-                        let targetSidebarWidth: CGFloat = isChatListCollapsed ? 0 : effectiveSidebarWidth
-                        let totalGaps: CGFloat = 24 + (isChatListCollapsed ? 0 : 12) + 12 + (showInfo ? 12 : 0)
-                        let targetChatWidth = max(320, splitGeo.size.width - targetRailWidth - targetSidebarWidth - targetInfoWidth - totalGaps)
-                        let stabilizedMaxBubbleWidth = max(220, min(((targetChatWidth - 32) * 0.52 / 4).rounded() * 4, 560))
+                authenticatedContent
+            }
+        }
+    }
 
-                        HStack(spacing: 0) {
-                            NavigationRailView(
-                                store: store,
-                                isExpanded: $isNavRailExpanded,
-                                onToggleExpand: {
-                                    animatePanelChange {
-                                        isNavRailExpanded.toggle()
-                                    }
-                                },
-                                onOpenSettings: {
-                                    isSettingsPresented = true
-                                },
-                                onAddProvider: { openConnectModal() }
-                            )
+    private var authenticatedContent: some View {
+        ZStack {
+            GeometryReader { splitGeo in
+                let isUnified = store.route == .unified
+                let isZaloContacts = !isUnified && store.activeProviderID == .zalo && store.selectedFolder == .contacts
+                let hasSelectedChat = store.selectedThreadID != nil || store.activeHeader != nil
+                let showInfo = !isZaloContacts && store.showThreadInfo && hasSelectedChat
+                let _ = AppFontManager.shared.activeFontID
+                let activeHeaderTitle = isUnified
+                    ? store.allInboxTitle
+                    : store.l10n.folderTitle(store.selectedFolder)
+                let hasCollapseButton = isUnified
+                    ? (store.selectedConversationID != nil)
+                    : (hasSelectedChat || isZaloContacts)
+                let minSidebarWidth = SidebarLayoutMetrics.minimumWidth(
+                    title: activeHeaderTitle,
+                    showsChevron: !isUnified,
+                    trailingButtonCount: hasCollapseButton ? 3 : 2
+                )
+                let targetRailWidth: CGFloat = isNavRailExpanded ? 190 : 50
+                let targetInfoWidth: CGFloat = showInfo ? 296 : 0
+                let maxSidebarWidth = SidebarLayoutMetrics.maximumWidth(
+                    availableWidth: splitGeo.size.width,
+                    railWidth: targetRailWidth,
+                    infoWidth: targetInfoWidth,
+                    minWidth: minSidebarWidth
+                )
+                let effectiveSidebarWidth = min(maxSidebarWidth, max(minSidebarWidth, sidebarWidth))
+                let targetSidebarWidth: CGFloat = isChatListCollapsed ? 0 : effectiveSidebarWidth
+                let totalGaps: CGFloat = 24 + (isChatListCollapsed ? 0 : 12) + 12 + (showInfo ? 12 : 0)
+                let targetChatWidth = max(320, splitGeo.size.width - targetRailWidth - targetSidebarWidth - targetInfoWidth - totalGaps)
+                let stabilizedMaxBubbleWidth = max(220, min(((targetChatWidth - 32) * 0.52 / 4).rounded() * 4, 560))
 
-                            Color.clear
-                                .frame(width: isChatListCollapsed ? 0 : 12, height: 1)
+                splitLayout(
+                    effectiveSidebarWidth: effectiveSidebarWidth,
+                    minSidebarWidth: minSidebarWidth,
+                    maxSidebarWidth: maxSidebarWidth,
+                    stabilizedMaxBubbleWidth: stabilizedMaxBubbleWidth,
+                    isZaloContacts: isZaloContacts,
+                    showInfo: showInfo
+                )
+            }
+        }
+        .padding(.top, Self.headerHeight)
+        .transition(.opacity)
+    }
 
-                            ZStack {
-                                VStack(spacing: 0) {
-                                if store.isE2EEPinChallengeActive {
-                                    HStack {
-                                        Button(store.l10n.inbox.restoreEncryptedHistory) { store.openRestoreMessagesSheet() }
-                                        Spacer()
-                                        Button { store.dismissE2EEPinChallenge() } label: { Image(systemName: "xmark") }
-                                    }.font(.caption).padding(10)
-                                }
-                                if store.route == .unified {
-                                    UnifiedInboxView(store: store, onCollapseChatList: {
-                                        animatePanelChange { isChatListCollapsed = true }
-                                    })
-                                } else {
-                                SidebarView(store: store, onCollapseChatList: {
-                                    animatePanelChange {
-                                        isChatListCollapsed = true
-                                    }
-                                })
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                }
-                                }
-
-
-                            }
-                            .frame(width: effectiveSidebarWidth)
-                            .platformSwitchMotion(store.route, forward: store.headerMovingForward)
-                            .clipped()
-                            .frostedSquircleSurface(cornerRadius: 14)
-                            .frame(width: isChatListCollapsed ? 0 : effectiveSidebarWidth, alignment: .leading)
-                            .opacity(isChatListCollapsed ? 0 : 1)
-                            .allowsHitTesting(!isChatListCollapsed)
-                            .animation(
-                                isResizingSidebar ? nil : .spring(duration: 0.24, bounce: 0.0),
-                                value: effectiveSidebarWidth
-                            )
-                            .overlay(alignment: .trailing) {
-                                if !isChatListCollapsed {
-                                    sidebarResizeHandle(
-                                        minWidth: minSidebarWidth,
-                                        maxWidth: maxSidebarWidth,
-                                        currentEffectiveWidth: effectiveSidebarWidth,
-                                        currentBubbleWidth: stabilizedMaxBubbleWidth
-                                    )
-                                    .offset(x: 4)
-                                    .zIndex(2)
-                                }
-                            }
-
-                            Color.clear
-                                .frame(width: 12, height: 1)
-
-                            ZStack {
-                                if isZaloContacts, let zalo = store.zaloSession {
-                                    ZaloContactsDetailView(
-                                        store: zalo,
-                                        accent: store.accentTheme.color,
-                                        isChatListCollapsed: isChatListCollapsed,
-                                        onExpandChatList: {
-                                            animatePanelChange {
-                                                isChatListCollapsed = false
-                                            }
-                                        }
-                                    )
-                                    .platformSwitchMotion(store.activeProviderID, forward: store.providerMovingForward)
-                                } else if (store.selectedThreadID != nil || store.activeHeader != nil) {
-                                    ChatView(
-                                        store: store,
-                                        isChatListCollapsed: isChatListCollapsed,
-                                        stabilizedMaxBubbleWidth: frozenBubbleWidth ?? stabilizedMaxBubbleWidth,
-                                        isPanelAnimating: isPanelAnimating || isResizingSidebar || isWindowLiveResizing,
-                                        onExpandChatList: {
-                                            animatePanelChange {
-                                                isChatListCollapsed = false
-                                            }
-                                        }
-                                    )
-                                    .id(store.selectedConversationID)
-                                    .platformSwitchMotion(store.activeProviderID, forward: store.providerMovingForward)
-                                } else {
-                                    emptyDetailState
-                                }
-
-                                if let threadID = emojiPickerThreadID,
-                                   threadID == store.selectedThreadID, store.activeProviderID == .messenger {
-                                    ChatEmojiPickerOverlay(store: store, threadID: threadID) {
-                                        emojiPickerThreadID = nil
-                                    }
-                                    .registerOverlayOcclusionFrame(id: "detail.emojiPicker")
-                                    .zIndex(10)
-                                }
-
-                                if let threadID = nicknameEditorThreadID,
-                                   threadID == store.selectedThreadID, store.activeProviderID == .messenger || store.activeProviderID == .zalo {
-                                    ChatNicknameEditorOverlay(store: store, threadID: threadID, target: nicknameMember) {
-                                        nicknameEditorThreadID = nil
-                                    }
-                                    .registerOverlayOcclusionFrame(id: "detail.nicknameEditor")
-                                    .zIndex(11)
-                                }
-
-                                if
-                                   (store.selectedThreadID != nil || store.activeHeader != nil),
-                                   store.previewImageURL != nil {
-                                    PhotoViewerOverlay(store: store)
-                                        .registerOverlayOcclusionFrame(id: "detail.photoViewer")
-                                        .transition(.opacity)
-                                        .zIndex(5)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .frostedSquircleSurface(cornerRadius: 14)
-
-                            if showInfo {
-                                Color.clear
-                                    .frame(width: 12, height: 1)
-
-                                ThreadInfoView(
-                                    store: store,
-                                    onCustomizeEmoji: { emojiPickerThreadID = store.selectedThreadID },
-                                    onCustomizeNicknames: { member in
-                                        nicknameMember = member
-                                        nicknameEditorThreadID = store.selectedThreadID
-                                    },
-                                    onOpenZaloProfile: { threadID, fallbackName, api in
-                                        zaloProfileTarget = ZaloProfileModalTarget(
-                                            threadID: threadID,
-                                            fallbackName: fallbackName,
-                                            api: api
-                                        )
-                                    }
-                                )
-                                    .id(store.selectedConversationID)
-                                    .frame(width: 296)
-                                    .overlay {
-                                        if emojiPickerThreadID != nil || nicknameEditorThreadID != nil {
-                                            Color.black.opacity(0.65).clipShape(RoundedRectangle(cornerRadius: 14))
-                                        }
-                                    }
-                                    .allowsHitTesting(emojiPickerThreadID == nil && nicknameEditorThreadID == nil)
-                                    .frostedSquircleSurface(cornerRadius: 14)
-                                    .transition(.move(edge: .trailing).combined(with: .opacity))
-                            }
-                        }
-                        .padding([.horizontal, .bottom], 12)
-                        .background {
-                            WindowLiveResizeObserver(
-                                onStart: {
-                                    if frozenBubbleWidth == nil {
-                                        frozenBubbleWidth = stabilizedMaxBubbleWidth
-                                    }
-                                    isWindowLiveResizing = true
-                                },
-                                onEnd: {
-                                    isWindowLiveResizing = false
-                                    if !isResizingSidebar {
-                                        frozenBubbleWidth = nil
-                                    }
-                                }
-                            )
-                            .frame(width: 0, height: 0)
-                        }
-                        .animation(Self.panelAnimation, value: isNavRailExpanded)
-                        .animation(.easeInOut(duration: 0.18), value: isChatListCollapsed)
-                        .animation(.easeInOut(duration: 0.18), value: store.showThreadInfo)
-                        .onChange(of: store.selectedThreadID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
-                        .onChange(of: store.selectedConversationID) { _, _ in nicknameMember = nil; nicknameEditorThreadID = nil }
-                        .onChange(of: store.activeProviderID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
-                        .onChange(of: store.selectedFolder) { _, _ in
-                            if isChatListCollapsed {
-                                animatePanelChange {
-                                    isChatListCollapsed = false
-                                }
-                            }
-                        }
-                        .onChange(of: store.selectedThreadID == nil && store.activeHeader == nil) { _, noSelection in
-                            if noSelection && isChatListCollapsed {
-                                animatePanelChange {
-                                    isChatListCollapsed = false
-                                }
-                            }
-                        }
+    private func splitLayout(
+        effectiveSidebarWidth: CGFloat,
+        minSidebarWidth: CGFloat,
+        maxSidebarWidth: CGFloat,
+        stabilizedMaxBubbleWidth: CGFloat,
+        isZaloContacts: Bool,
+        showInfo: Bool
+    ) -> some View {
+        HStack(spacing: 0) {
+            NavigationRailView(
+                store: store,
+                isExpanded: $isNavRailExpanded,
+                onToggleExpand: {
+                    animatePanelChange {
+                        isNavRailExpanded.toggle()
                     }
-                }
-                .padding(.top, Self.headerHeight)
-                .transition(.opacity)
+                },
+                onOpenSettings: {
+                    isSettingsPresented = true
+                },
+                onAddProvider: { openConnectModal() }
+            )
+
+            Color.clear
+                .frame(width: isChatListCollapsed ? 0 : 12, height: 1)
+
+            sidebarPanel(
+                effectiveSidebarWidth: effectiveSidebarWidth,
+                minSidebarWidth: minSidebarWidth,
+                maxSidebarWidth: maxSidebarWidth,
+                stabilizedMaxBubbleWidth: stabilizedMaxBubbleWidth
+            )
+
+            Color.clear
+                .frame(width: 12, height: 1)
+
+            detailPanel(
+                isZaloContacts: isZaloContacts,
+                stabilizedMaxBubbleWidth: stabilizedMaxBubbleWidth
+            )
+
+            if showInfo {
+                Color.clear
+                    .frame(width: 12, height: 1)
+
+                threadInfoPanel
             }
         }
-        .zaloFloatingCallHost(store: store)
-        .modifier(ZaloAccountLoginPresenter(store: store))
-        .onReceive(NotificationCenter.default.publisher(for: .zaloCallAgain)) { notification in
-            guard store.activeProviderID == .zalo, let id = store.selectedThreadID else { return }
-            store.zaloSession?.zaloCalls.dial(threadID: id, title: store.activeThread?.title ?? "Zalo",
-                avatar: store.activeThread?.avatarURL ?? "", video: notification.object as? Bool ?? false)
-        }
-        .task(id: "\(store.activeProviderID.rawValue):\(store.selectedThreadID ?? "")") {
-            guard store.activeProviderID == .messenger, let threadID = store.selectedThreadID else { return }
-            while !Task.isCancelled {
-                _ = try? await store.threadNicknames(threadID: threadID, refresh: true)
-                do { try await Task.sleep(for: .seconds(60)) } catch { return }
-            }
-        }
-        .ignoresSafeArea(.container, edges: .top)
-        .environment(\.conversationInteractionEnabled, !isRootModalPresented)
-        .allowsHitTesting(!isRootModalPresented)
-        .disabled(isRootModalPresented)
-        .accessibilityHidden(isRootModalPresented)
-        .onChange(of: isRootModalPresented, initial: true) { _, blocked in
-            OverlayOcclusionRegistry.shared.setModalBlocked(blocked, id: "mainSplitView.modal")
-        }
+        .padding([.horizontal, .bottom], 12)
         .background {
-            ZStack {
-                LiquidGlassBackground()
-                    .ignoresSafeArea()
-                    .transaction { $0.animation = nil }
-                ContinuousWindowBackground(isSolid: !liquidGlassEnabled)
-                    .allowsHitTesting(false)
-            }
-        }
-        .overlay(alignment: .top) {
-            HStack(spacing: 6) {
-                if let provider = !store.hasConnectedAccount ? loginProvider : nil {
-                    ConnectProviderHeader(provider: provider, movingForward: loginMovingForward)
-                } else {
-                    ConnectProviderHeader(
-                        route: store.route,
-                        title: store.route == .unified
-                            ? store.allInboxTitle : store.activeProviderTitle,
-                        movingForward: store.headerMovingForward
-                    )
-                }
-            }
-            .frame(height: Self.headerHeight)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea(.container, edges: .top)
-            .allowsHitTesting(false)
-        }
-        .overlay {
-            if showConnectModal {
-                ConnectPlatformModal(store: store, selected: $modalProvider, movingForward: $modalMovingForward) {
-                    store.zaloAdapter?.closePendingLogin()
-                    withAnimation(.easeInOut(duration: 0.18)) { showConnectModal = false }
-                }
-                .transition(.opacity)
-                .zIndex(30)
-            }
-        }
-        .modifier(ConnectModalStateObserver(store: store, selected: $modalProvider,
-                                            movingForward: $modalMovingForward, isPresented: $showConnectModal))
-        .overlay {
-            ZStack {
-                if let inspectingMessage = store.inspectingReactionsForMessage {
-                    ReactionDetailsModal(store: store, message: inspectingMessage)
-                        .accessibilityAddTraits(.isModal)
-                        .transition(.opacity)
-                        .zIndex(15)
-                }
-                zaloProfileOverlay
-            }
-            .animation(.easeInOut(duration: 0.16), value: store.inspectingReactionsForMessage != nil)
-            .animation(.easeInOut(duration: 0.16), value: zaloProfileTarget != nil)
-        }
-        .overlay {
-            if isSettingsPresented {
-                GeometryReader { geometry in
-                    ZStack {
-                        Color.black.opacity(0.46)
-                            .ignoresSafeArea()
-                            .accessibilityHidden(true)
-                            .onTapGesture {
-                                isSettingsPresented = false
-                            }
-
-                        SettingsView(
-                            store: store,
-                            appearanceColorScheme: $appearanceColorScheme,
-                            liquidGlassEnabled: $liquidGlassEnabled,
-                            onClose: { isSettingsPresented = false },
-                            size: CGSize(
-                                width: min(900, geometry.size.width - 48),
-                                height: min(620, geometry.size.height - 48)
-                            )
-                        )
-                        .accessibilityAddTraits(.isModal)
-                        .padding(24)
+            WindowLiveResizeObserver(
+                onStart: {
+                    if frozenBubbleWidth == nil {
+                        frozenBubbleWidth = stabilizedMaxBubbleWidth
                     }
+                    isWindowLiveResizing = true
+                },
+                onEnd: {
+                    isWindowLiveResizing = false
+                    if !isResizingSidebar {
+                        frozenBubbleWidth = nil
+                    }
+                }
+            )
+            .frame(width: 0, height: 0)
+        }
+        .animation(Self.panelAnimation, value: isNavRailExpanded)
+        .animation(.easeInOut(duration: 0.18), value: isChatListCollapsed)
+        .animation(.easeInOut(duration: 0.18), value: store.showThreadInfo)
+        .onChange(of: store.selectedThreadID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
+        .onChange(of: store.selectedConversationID) { _, _ in nicknameMember = nil; nicknameEditorThreadID = nil }
+        .onChange(of: store.activeProviderID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
+        .onChange(of: store.selectedFolder) { _, _ in
+            if isChatListCollapsed {
+                animatePanelChange {
+                    isChatListCollapsed = false
+                }
+            }
+        }
+        .onChange(of: store.selectedThreadID == nil && store.activeHeader == nil) { _, noSelection in
+            if noSelection && isChatListCollapsed {
+                animatePanelChange {
+                    isChatListCollapsed = false
+                }
+            }
+        }
+    }
+
+    private func sidebarPanel(
+        effectiveSidebarWidth: CGFloat,
+        minSidebarWidth: CGFloat,
+        maxSidebarWidth: CGFloat,
+        stabilizedMaxBubbleWidth: CGFloat
+    ) -> some View {
+        ZStack {
+            VStack(spacing: 0) {
+                if store.isE2EEPinChallengeActive {
+                    HStack {
+                        Button(store.l10n.inbox.restoreEncryptedHistory) { store.openRestoreMessagesSheet() }
+                        Spacer()
+                        Button { store.dismissE2EEPinChallenge() } label: { Image(systemName: "xmark") }
+                    }
+                    .font(.caption)
+                    .padding(10)
+                }
+                if store.route == .unified {
+                    UnifiedInboxView(store: store, onCollapseChatList: {
+                        animatePanelChange { isChatListCollapsed = true }
+                    })
+                } else {
+                    SidebarView(store: store, onCollapseChatList: {
+                        animatePanelChange {
+                            isChatListCollapsed = true
+                        }
+                    })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(.opacity)
-                .zIndex(20)
             }
         }
-        .animation(.easeInOut(duration: 0.18), value: isSettingsPresented)
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .animation(.easeInOut(duration: 0.22), value: store.authState == .ready)
-        .overlay {
-            if store.showQuickSwitcher {
-                ZStack {
-                    Color.black.opacity(0.36)
-                        .ignoresSafeArea()
-                        .accessibilityHidden(true)
-                        .onTapGesture {
-                            store.showQuickSwitcher = false
-                        }
+        .frame(width: effectiveSidebarWidth)
+        .platformSwitchMotion(store.route, forward: store.headerMovingForward)
+        .clipped()
+        .frostedSquircleSurface(cornerRadius: 14)
+        .frame(width: isChatListCollapsed ? 0 : effectiveSidebarWidth, alignment: .leading)
+        .opacity(isChatListCollapsed ? 0 : 1)
+        .allowsHitTesting(!isChatListCollapsed)
+        .animation(
+            isResizingSidebar ? nil : .spring(duration: 0.24, bounce: 0.0),
+            value: effectiveSidebarWidth
+        )
+        .overlay(alignment: .trailing) {
+            if !isChatListCollapsed {
+                sidebarResizeHandle(
+                    minWidth: minSidebarWidth,
+                    maxWidth: maxSidebarWidth,
+                    currentEffectiveWidth: effectiveSidebarWidth,
+                    currentBubbleWidth: stabilizedMaxBubbleWidth
+                )
+                .offset(x: 4)
+                .zIndex(2)
+            }
+        }
+    }
 
-                    QuickSwitcherView(store: store)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
-                        .accessibilityAddTraits(.isModal)
-                }
-                .transition(.opacity)
-                .zIndex(25)
-            }
-        }
-        .animation(.easeInOut(duration: 0.16), value: store.showQuickSwitcher)
-        .overlay {
-            if store.showNewChatSheet {
-                ZStack {
-                    Color.black.opacity(0.42)
-                        .ignoresSafeArea()
-                        .accessibilityHidden(true)
-                        .onTapGesture {
-                            store.closeNewChat()
+    private func detailPanel(
+        isZaloContacts: Bool,
+        stabilizedMaxBubbleWidth: CGFloat
+    ) -> some View {
+        ZStack {
+            if isZaloContacts, let zalo = store.zaloSession {
+                ZaloContactsDetailView(
+                    store: zalo,
+                    accent: store.accentTheme.color,
+                    isChatListCollapsed: isChatListCollapsed,
+                    onExpandChatList: {
+                        animatePanelChange {
+                            isChatListCollapsed = false
                         }
+                    }
+                )
+                .platformSwitchMotion(store.activeProviderID, forward: store.providerMovingForward)
+            } else if store.selectedThreadID != nil || store.activeHeader != nil {
+                ChatView(
+                    store: store,
+                    isChatListCollapsed: isChatListCollapsed,
+                    stabilizedMaxBubbleWidth: frozenBubbleWidth ?? stabilizedMaxBubbleWidth,
+                    isPanelAnimating: isPanelAnimating || isResizingSidebar || isWindowLiveResizing,
+                    onExpandChatList: {
+                        animatePanelChange {
+                            isChatListCollapsed = false
+                        }
+                    }
+                )
+                .id(store.selectedConversationID)
+                .platformSwitchMotion(store.activeProviderID, forward: store.providerMovingForward)
+            } else {
+                emptyDetailState
+            }
 
-                    NewChatSheet(store: store)
-                        .frame(maxWidth: 460, maxHeight: 540)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
-                        .accessibilityAddTraits(.isModal)
+            if let threadID = emojiPickerThreadID,
+               threadID == store.selectedThreadID, store.activeProviderID == .messenger {
+                ChatEmojiPickerOverlay(store: store, threadID: threadID) {
+                    emojiPickerThreadID = nil
                 }
-                .transition(.opacity)
-                .zIndex(30)
+                .registerOverlayOcclusionFrame(id: "detail.emojiPicker")
+                .zIndex(10)
+            }
+
+            if let threadID = nicknameEditorThreadID,
+               threadID == store.selectedThreadID, store.activeProviderID == .messenger || store.activeProviderID == .zalo {
+                ChatNicknameEditorOverlay(store: store, threadID: threadID, target: nicknameMember) {
+                    nicknameEditorThreadID = nil
+                }
+                .registerOverlayOcclusionFrame(id: "detail.nicknameEditor")
+                .zIndex(11)
+            }
+
+            if (store.selectedThreadID != nil || store.activeHeader != nil),
+               store.previewImageURL != nil {
+                PhotoViewerOverlay(store: store)
+                    .registerOverlayOcclusionFrame(id: "detail.photoViewer")
+                    .transition(.opacity)
+                    .zIndex(5)
             }
         }
-        .animation(.easeInOut(duration: 0.16), value: store.showNewChatSheet)
-        .onChange(of: store.showNewChatSheet) { _, isShown in
-            if !isShown {
-                store.finishNewChatSheetDismissal()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frostedSquircleSurface(cornerRadius: 14)
+    }
+
+    private var threadInfoPanel: some View {
+        ThreadInfoView(
+            store: store,
+            onCustomizeEmoji: { emojiPickerThreadID = store.selectedThreadID },
+            onCustomizeNicknames: { member in
+                nicknameMember = member
+                nicknameEditorThreadID = store.selectedThreadID
+            },
+            onOpenZaloProfile: { threadID, fallbackName, api in
+                zaloProfileTarget = ZaloProfileModalTarget(
+                    threadID: threadID,
+                    fallbackName: fallbackName,
+                    api: api
+                )
             }
-        }
+        )
+        .id(store.selectedConversationID)
+        .frame(width: 296)
         .overlay {
-            if store.showRestoreSheet {
+            if emojiPickerThreadID != nil || nicknameEditorThreadID != nil {
+                Color.black.opacity(0.65).clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .allowsHitTesting(emojiPickerThreadID == nil && nicknameEditorThreadID == nil)
+        .frostedSquircleSurface(cornerRadius: 14)
+        .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
+
+    private var windowBackground: some View {
+        ZStack {
+            LiquidGlassBackground()
+                .ignoresSafeArea()
+                .transaction { $0.animation = nil }
+            ContinuousWindowBackground(isSolid: !liquidGlassEnabled)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var headerOverlay: some View {
+        HStack(spacing: 6) {
+            if let provider = !store.hasConnectedAccount ? loginProvider : nil {
+                ConnectProviderHeader(provider: provider, movingForward: loginMovingForward)
+            } else {
+                ConnectProviderHeader(
+                    route: store.route,
+                    title: store.route == .unified
+                        ? store.allInboxTitle : store.activeProviderTitle,
+                    movingForward: store.headerMovingForward
+                )
+            }
+        }
+        .frame(height: Self.headerHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(.container, edges: .top)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var connectModalOverlay: some View {
+        if showConnectModal {
+            ConnectPlatformModal(store: store, selected: $modalProvider, movingForward: $modalMovingForward) {
+                store.zaloAdapter?.closePendingLogin()
+                withAnimation(.easeInOut(duration: 0.18)) { showConnectModal = false }
+            }
+            .transition(.opacity)
+            .zIndex(30)
+        }
+    }
+
+    private var reactionAndProfileOverlay: some View {
+        ZStack {
+            if let inspectingMessage = store.inspectingReactionsForMessage {
+                ReactionDetailsModal(store: store, message: inspectingMessage)
+                    .accessibilityAddTraits(.isModal)
+                    .transition(.opacity)
+                    .zIndex(15)
+            }
+            zaloProfileOverlay
+        }
+        .animation(.easeInOut(duration: 0.16), value: store.inspectingReactionsForMessage != nil)
+        .animation(.easeInOut(duration: 0.16), value: zaloProfileTarget != nil)
+    }
+
+    @ViewBuilder
+    private var settingsOverlay: some View {
+        if isSettingsPresented {
+            GeometryReader { geometry in
                 ZStack {
                     Color.black.opacity(0.46)
                         .ignoresSafeArea()
                         .accessibilityHidden(true)
                         .onTapGesture {
-                            store.showRestoreSheet = false
+                            isSettingsPresented = false
                         }
 
-                    store.restoreView()
-                        .fixedSize()
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
-                        .accessibilityAddTraits(.isModal)
-                }
-                .transition(.opacity)
-                .zIndex(35)
-            }
-        }
-        .animation(.easeInOut(duration: 0.16), value: store.showRestoreSheet)
-        .overlay {
-            if let message = store.forwardingMessage {
-                ZStack {
-                    Color.black.opacity(0.42).ignoresSafeArea()
-                        .accessibilityHidden(true)
-                        .onTapGesture { store.forwardingMessage = nil }
-                    ForwardMessageView(store: store, message: message) { store.forwardingMessage = nil }
-                        .accessibilityAddTraits(.isModal)
-                }
-            }
-        }
-        .overlay {
-            if let message = store.pendingUnsendMessage {
-                ZStack {
-                    Color.black.opacity(0.42).ignoresSafeArea()
-                        .accessibilityHidden(true)
-                        .onTapGesture { store.pendingUnsendMessage = nil }
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(store.l10n.unsendConfirmTitle).font(.googleSans(size: 19, weight: .bold))
-                        Text(store.l10n.unsendConfirmBody).foregroundStyle(.secondary)
-                        HStack {
-                            Spacer()
-                            Button(store.l10n.cancel) { store.pendingUnsendMessage = nil }
-                                .buttonStyle(.plain)
-                                .keyboardShortcut(.cancelAction)
-                            Button(store.l10n.unsend) {
-                                store.pendingUnsendMessage = nil
-                                store.unsendMessage(message)
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.red)
-                        }
-                    }
-                    .padding(20)
-                    .frame(width: 340)
-                    .liquidGlassSurface(cornerRadius: 14)
+                    SettingsView(
+                        store: store,
+                        appearanceColorScheme: $appearanceColorScheme,
+                        liquidGlassEnabled: $liquidGlassEnabled,
+                        onClose: { isSettingsPresented = false },
+                        size: CGSize(
+                            width: min(900, geometry.size.width - 48),
+                            height: min(620, geometry.size.height - 48)
+                        )
+                    )
                     .accessibilityAddTraits(.isModal)
+                    .padding(24)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .transition(.opacity)
+            .zIndex(20)
+        }
+    }
+
+    @ViewBuilder
+    private var quickSwitcherOverlay: some View {
+        if store.showQuickSwitcher {
+            ZStack {
+                Color.black.opacity(0.36)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .onTapGesture {
+                        store.showQuickSwitcher = false
+                    }
+
+                QuickSwitcherView(store: store)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
+                    .accessibilityAddTraits(.isModal)
+            }
+            .transition(.opacity)
+            .zIndex(25)
+        }
+    }
+
+    @ViewBuilder
+    private var newChatOverlay: some View {
+        if store.showNewChatSheet {
+            ZStack {
+                Color.black.opacity(0.42)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .onTapGesture {
+                        store.closeNewChat()
+                    }
+
+                NewChatSheet(store: store)
+                    .frame(maxWidth: 460, maxHeight: 540)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
+                    .accessibilityAddTraits(.isModal)
+            }
+            .transition(.opacity)
+            .zIndex(30)
+        }
+    }
+
+    @ViewBuilder
+    private var restoreSheetOverlay: some View {
+        if store.showRestoreSheet {
+            ZStack {
+                Color.black.opacity(0.46)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .onTapGesture {
+                        store.showRestoreSheet = false
+                    }
+
+                store.restoreView()
+                    .fixedSize()
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
+                    .accessibilityAddTraits(.isModal)
+            }
+            .transition(.opacity)
+            .zIndex(35)
+        }
+    }
+
+    @ViewBuilder
+    private var forwardMessageOverlay: some View {
+        if let message = store.forwardingMessage {
+            ZStack {
+                Color.black.opacity(0.42).ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .onTapGesture { store.forwardingMessage = nil }
+                ForwardMessageView(store: store, message: message) { store.forwardingMessage = nil }
+                    .accessibilityAddTraits(.isModal)
             }
         }
-        .overlay {
-            AppActionMenuLayer(controller: actionMenu)
+    }
+
+    @ViewBuilder
+    private var unsendConfirmOverlay: some View {
+        if let message = store.pendingUnsendMessage {
+            ZStack {
+                Color.black.opacity(0.42).ignoresSafeArea()
+                    .accessibilityHidden(true)
+                    .onTapGesture { store.pendingUnsendMessage = nil }
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(store.l10n.unsendConfirmTitle).font(.googleSans(size: 19, weight: .bold))
+                    Text(store.l10n.unsendConfirmBody).foregroundStyle(.secondary)
+                    HStack {
+                        Spacer()
+                        Button(store.l10n.cancel) { store.pendingUnsendMessage = nil }
+                            .buttonStyle(.plain)
+                            .keyboardShortcut(.cancelAction)
+                        Button(store.l10n.unsend) {
+                            store.pendingUnsendMessage = nil
+                            store.unsendMessage(message)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.red)
+                    }
+                }
+                .padding(20)
+                .frame(width: 340)
+                .liquidGlassSurface(cornerRadius: 14)
+                .accessibilityAddTraits(.isModal)
+            }
         }
-        .overlay {
-            ReactionPickerLayer(controller: reactionPicker)
-        }
-        .errorToast(message: activeErrorToastMessage, onDismiss: clearErrorToastMessages)
-        .onDisappear {
-            panelAnimationTask?.cancel()
-            panelAnimationTask = nil
-        }
-        .environment(actionMenu)
-        .environment(reactionPicker)
     }
 
     private var activeErrorToastMessage: String? {

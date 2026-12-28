@@ -2,6 +2,25 @@ import AVFoundation
 import AudioToolbox
 import Foundation
 
+/// Wraps a one-shot AVAudioBuffer for AVAudioConverter's synchronous input block.
+final class OneShotAudioInput: @unchecked Sendable {
+    private var buffer: AVAudioBuffer?
+
+    init(_ buffer: AVAudioBuffer) {
+        self.buffer = buffer
+    }
+
+    func next(_ status: UnsafeMutablePointer<AVAudioConverterInputStatus>) -> AVAudioBuffer? {
+        guard let buffer else {
+            status.pointee = .noDataNow
+            return nil
+        }
+        self.buffer = nil
+        status.pointee = .haveData
+        return buffer
+    }
+}
+
 /// Stateful 20 ms mono Opus conversion. Use from a single serial audio queue.
 final class ZaloOpusCodec {
     static let sampleRate = 16_000.0
@@ -30,13 +49,10 @@ final class ZaloOpusCodec {
         input.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: $0.count) }
         let output = AVAudioCompressedBuffer(format: opus, packetCapacity: 1, maximumPacketSize: 4096)
-        var supplied = false
+        let provider = OneShotAudioInput(input)
         var error: NSError?
         let status = encoder.convert(to: output, error: &error) { _, state in
-            if supplied { state.pointee = .noDataNow; return nil }
-            supplied = true
-            state.pointee = .haveData
-            return input
+            provider.next(state)
         }
         guard status != .error, error == nil, output.byteLength > 0, output.packetCount == 1 else { return nil }
         return Data(bytes: output.data, count: Int(output.byteLength))
@@ -51,13 +67,10 @@ final class ZaloOpusCodec {
         input.packetDescriptions?.pointee = AudioStreamPacketDescription(mStartOffset: 0,
             mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.count))
         guard let output = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 1920) else { return nil }
-        var supplied = false
+        let provider = OneShotAudioInput(input)
         var error: NSError?
         let status = decoder.convert(to: output, error: &error) { _, state in
-            if supplied { state.pointee = .noDataNow; return nil }
-            supplied = true
-            state.pointee = .haveData
-            return input
+            provider.next(state)
         }
         guard status != .error, error == nil, output.frameLength > 0,
               let channel = output.floatChannelData?[0] else { return nil }

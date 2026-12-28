@@ -193,13 +193,10 @@ private final class ZaloCallAudioWorker: @unchecked Sendable {
             samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: $0.count) }
             let capacity = AVAudioFrameCount(ceil(Double(samples.count) * ZaloOpusCodec.sampleRate / sampleRate) + 64)
             guard let output = AVAudioPCMBuffer(pcmFormat: self.outputFormat, frameCapacity: capacity) else { return }
-            var supplied = false
+            let provider = OneShotAudioInput(input)
             var error: NSError?
             let status = converter.convert(to: output, error: &error) { _, state in
-                if supplied { state.pointee = .noDataNow; return nil }
-                supplied = true
-                state.pointee = .haveData
-                return input
+                provider.next(state)
             }
             guard status != .error, let converted = output.floatChannelData?[0] else { return }
             self.pending.append(contentsOf: UnsafeBufferPointer(start: converted, count: Int(output.frameLength)))
