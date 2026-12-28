@@ -14,6 +14,24 @@ struct ThreadInfoView: View {
 
     @State var expandedSections: Set<InfoSection> = []
     @State private var hoveredSection: InfoSection?
+    @State private var selectedInfoTab: InfoTab = .overview
+    @State private var copiedThreadID = false
+
+    enum InfoTab: String, CaseIterable, Identifiable {
+        case overview
+        case members
+        case files
+
+        var id: String { rawValue }
+
+        func title(_ l10n: L10n) -> String {
+            switch self {
+            case .overview: l10n.isVietnamese ? "Tổng quan" : "Overview"
+            case .members: l10n.isVietnamese ? "Thành viên" : "Members"
+            case .files: l10n.isVietnamese ? "Tệp" : "Files"
+            }
+        }
+    }
 
     enum InfoSection: String, CaseIterable, Identifiable {
         case chatInfo
@@ -126,109 +144,483 @@ struct ThreadInfoView: View {
         }
     }
 
+    private var availableInfoTabs: [InfoTab] {
+        store.activeThreadIsGroup ? [.overview, .members, .files] : [.overview, .files]
+    }
+
+    private var memberCountDisplay: Int {
+        max(store.activeThread?.memberCount ?? 0, store.threadParticipants.count)
+    }
+
     private var info: some View {
-        CustomScrollView {
-            VStack(spacing: 22) {
-                // Top Profile Header
-                VStack(spacing: 10) {
-                    ConversationAvatarView(urlString: avatarURL, title: title, members: store.activeThread?.avatarMembers, size: 78, memberCount: store.activeThread?.memberCount)
+        VStack(spacing: 0) {
+            CustomScrollView {
+                VStack(spacing: 16) {
+                    // Top Profile Header with Provider Badge
+                    VStack(spacing: 10) {
+                        ConversationAvatarView(
+                            urlString: avatarURL,
+                            title: title,
+                            members: store.activeThread?.avatarMembers,
+                            size: 72,
+                            memberCount: store.activeThread?.memberCount
+                        )
                         .overlay {
                             Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                         }
+                        .providerBadgeCutout(
+                            provider: store.activeProviderID,
+                            markSize: 20,
+                            offset: CGSize(width: 24, height: 24),
+                            gap: 2
+                        )
 
-                    VStack(spacing: 3) {
-                        Text(title)
-                            .font(.googleSans(size: 17, weight: .semibold))
-                            .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
+                        VStack(spacing: 3) {
+                            Text(title)
+                                .font(.googleSans(size: 17, weight: .semibold))
+                                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
 
-                        if !subtitleText.isEmpty {
-                            Text(subtitleText)
+                            let subLine: String = {
+                                if store.activeThreadIsGroup && memberCountDisplay > 0 {
+                                    return "\(store.activeProviderID.title) · \(memberCountDisplay) " + (store.l10n.isVietnamese ? "thành viên" : "members")
+                                }
+                                if !subtitleText.isEmpty { return subtitleText }
+                                return store.activeProviderID.title
+                            }()
+                            Text(subLine)
                                 .font(.googleSans(size: 12, weight: .regular))
                                 .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
-                    }
 
-                    if isE2EE {
-                        Label {
-                            Text(store.l10n.e2eeBadge)
-                        } icon: {
-                            SolarIcon(name: .lock, size: 13)
-                        }
-                            .font(.googleSans(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 4.5)
-                            .liquidGlassPill(accent: accent)
-                            .padding(.top, 4)
-                    }
-                }
-                .padding(.top, 22)
-
-                // 3 Circular Quick Action Buttons
-                HStack(spacing: 4) {
-                    if store.activeProviderID == .zalo, let threadID = store.selectedThreadID, threadID.hasPrefix("u-") {
-                        quickActionButton(icon: .userCircle, label: store.l10n.threadInfo.zaloProfile) {
-                            if let onOpenZaloProfile, let api = store.zaloSession?.api {
-                                onOpenZaloProfile(threadID, title, api)
-                            } else {
-                                zaloProfileThread = threadID
+                        if isE2EE {
+                            Label {
+                                Text(store.l10n.e2eeBadge)
+                            } icon: {
+                                SolarIcon(name: .lock, size: 12)
+                            }
+                            .font(.googleSans(size: 10.5, weight: .medium))
+                            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3.5)
+                            .background(ObsidianTokens.surfaceContainer(colorScheme), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                             }
                         }
                     }
-                    if let href = store.activeHeader?.href,
-                       store.conversationURL(for: href) != nil {
-                        quickActionButton(
-                            icon: .userCircle,
-                            label: store.l10n.profileButton
-                        ) {
-                            if let url = store.conversationURL(for: href) {
+                    .padding(.top, 20)
+
+                    // 3 Quick Action Tiles (Copy / Mute / Search)
+                    HStack(spacing: 8) {
+                        if store.activeProviderID == .zalo, let threadID = store.selectedThreadID, threadID.hasPrefix("u-") {
+                            quickActionButton(icon: .userCircle, label: store.l10n.threadInfo.zaloProfile) {
+                                if let onOpenZaloProfile, let api = store.zaloSession?.api {
+                                    onOpenZaloProfile(threadID, title, api)
+                                } else {
+                                    zaloProfileThread = threadID
+                                }
+                            }
+                        } else if let href = store.activeHeader?.href,
+                                  let url = store.conversationURL(for: href) {
+                            quickActionButton(
+                                icon: .link,
+                                label: store.l10n.isVietnamese ? "Sao chép" : "Copy"
+                            ) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(url.absoluteString, forType: .string)
                             }
+                        } else if let tid = store.selectedThreadID ?? store.activeHeader?.threadId {
+                            quickActionButton(
+                                icon: .link,
+                                label: store.l10n.isVietnamese ? "Sao chép" : "Copy"
+                            ) {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(tid, forType: .string)
+                            }
+                        }
+
+                        quickActionButton(
+                            icon: store.activeThread?.isMuted == true ? .bellOff : .bell,
+                            label: store.activeThread?.isMuted == true ? store.l10n.unmuteButton : store.l10n.muteButton,
+                            selected: store.activeThread?.isMuted == true
+                        ) {
+                            store.toggleMuteActiveThread()
+                        }
+
+                        quickActionButton(
+                            icon: .magnifier,
+                            label: store.l10n.search
+                        ) {
+                            library = nil
+                            zaloSubpage = nil
+                            showSearchPage = true
+                            store.threadInfoSearchRequestID = UUID()
                         }
                     }
+                    .padding(.horizontal, 14)
 
-                    quickActionButton(
-                        icon: store.activeThread?.isMuted == true ? .bellOff : .bell,
-                        label: store.activeThread?.isMuted == true ? store.l10n.unmuteButton : store.l10n.muteButton,
-                        selected: store.activeThread?.isMuted == true
-                    ) {
-                        store.toggleMuteActiveThread()
+                    // Segmented Tab Bar (Tổng quan | Thành viên | Tệp)
+                    HStack(spacing: 2) {
+                        ForEach(availableInfoTabs) { tab in
+                            let isSelected = selectedInfoTab == tab
+                            Button {
+                                withAnimation(ObsidianTokens.Motion.stateChange) {
+                                    selectedInfoTab = tab
+                                }
+                            } label: {
+                                Text(tab.title(store.l10n))
+                                    .font(.googleSans(size: 11.5, weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 26)
+                                    .background(
+                                        isSelected ? ObsidianTokens.surfaceHigh(colorScheme) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(3)
+                    .background(
+                        ObsidianTokens.surfaceContainer(colorScheme),
+                        in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                            .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 14)
 
-                    quickActionButton(
-                        icon: .magnifier,
-                        label: store.l10n.search
-                    ) {
-                        library = nil
-                        zaloSubpage = nil
-                        showSearchPage = true
-                        store.threadInfoSearchRequestID = UUID()
+                    // Active Tab Content
+                    Group {
+                        switch selectedInfoTab {
+                        case .overview:
+                            overviewTabContent
+                        case .members:
+                            membersTabContent
+                        case .files:
+                            filesTabContent
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 16)
+                }
+            }
+
+            // Bottom Pinned Footer (matching Stitch right sidebar design)
+            infoFooter
+        }
+        .onChange(of: store.selectedThreadID) { _, _ in
+            if selectedInfoTab == .members && !store.activeThreadIsGroup {
+                selectedInfoTab = .overview
+            }
+            copiedThreadID = false
+        }
+    }
+
+    private var overviewTabContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Grouped Action Card (# ID + Rename + Emoji + Archive + Zalo tools)
+            let cardShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+            VStack(spacing: 0) {
+                if let tid = store.selectedThreadID ?? store.activeHeader?.threadId {
+                    HStack(spacing: 10) {
+                        Text("#")
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                            .frame(width: 16)
+                        Text(tid)
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer(minLength: 6)
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(tid, forType: .string)
+                            copiedThreadID = true
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(1.5))
+                                copiedThreadID = false
+                            }
+                        } label: {
+                            Image(systemName: copiedThreadID ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(copiedThreadID ? ObsidianTokens.success : ObsidianTokens.outline(colorScheme))
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .help(store.l10n.isVietnamese ? "Sao chép ID" : "Copy ID")
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                }
+
+                if store.activeProviderID == .messenger && !store.activeThreadIsGroup {
+                    infoCardDivider
+                    infoCardRow(icon: .penNewSquare, title: store.l10n.threadInfo.editNicknames) {
+                        onCustomizeNicknames(nil)
+                    }
+                } else if store.activeThreadIsGroup && store.capabilities.contains(.groupManagement) {
+                    infoCardDivider
+                    infoCardRow(icon: .penNewSquare, title: store.l10n.renameThreadLabel) {
+                        renameText = title
+                        isRenaming = true
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 4)
 
-                Rectangle()
-                    .fill(ObsidianTokens.outlineVariant(colorScheme))
-                    .frame(height: 1)
-                    .padding(.horizontal, 16)
-
-                // Collapsible Accordion Sections
-                VStack(spacing: 2) {
-                    ForEach(InfoSection.allCases.filter {
-                        ($0 != .members || store.activeThreadIsGroup) &&
-                        ($0 != .manage || store.activeProviderID == .zalo || store.capabilities.contains(.conversationManagement) || isPendingMessageRequest || (store.activeThreadIsGroup && store.capabilities.contains(.groupManagement)))
-                    }) { section in
-                        accordionSection(section)
+                if store.activeProviderID == .messenger {
+                    infoCardDivider
+                    infoCardRow(icon: .smileCircle, title: store.l10n.threadInfo.changeEmoji) {
+                        onCustomizeEmoji()
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 16)
+
+                if isPendingMessageRequest {
+                    infoCardDivider
+                    infoCardRow(icon: .inboxIn, title: store.l10n.acceptRequestLabel) {
+                        store.acceptActiveMessageRequest()
+                    }
+                }
+
+                if store.capabilities.contains(.conversationManagement) {
+                    infoCardDivider
+                    infoCardRow(icon: .inboxArchive, title: store.l10n.archiveThreadLabel) {
+                        store.archiveActiveThread()
+                    }
+                }
+
+                if store.activeProviderID == .zalo, store.selectedThreadID != nil {
+                    if store.zaloSession != nil {
+                        infoCardDivider
+                        infoCardRow(icon: .pin, title: store.l10n.threadInfo.savedMessages) {
+                            zaloSubpage = .savedMessages
+                        }
+                        infoCardDivider
+                        infoCardRow(icon: .paintBrush, title: store.l10n.threadInfo.chatWallpaper) {
+                            zaloSubpage = .wallpaper
+                        }
+                    }
+                    if store.zaloSession?.api != nil {
+                        infoCardDivider
+                        infoCardRow(icon: .layersMinimalistic, title: store.l10n.threadInfo.conversationCategory) {
+                            zaloSubpage = .category
+                        }
+                    }
+                }
+            }
+            .background(ObsidianTokens.surfaceContainer(colorScheme), in: cardShape)
+            .overlay {
+                cardShape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+            }
+
+            if let error = store.threadActionErrorMessage {
+                Text(error)
+                    .font(.googleSans(size: 11, weight: .medium))
+                    .foregroundStyle(ObsidianTokens.error)
+                    .lineLimit(3)
+            }
+
+            // Compact Members Preview Card (clicking switches to Members tab)
+            if store.activeThreadIsGroup {
+                let previewMembers = Array(store.threadParticipants.prefix(3))
+                let extraCount = max(0, memberCountDisplay - 3)
+                Button {
+                    withAnimation(ObsidianTokens.Motion.stateChange) {
+                        selectedInfoTab = .members
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        HStack(spacing: -8) {
+                            if previewMembers.isEmpty {
+                                ForEach(0..<min(3, max(1, memberCountDisplay)), id: \.self) { _ in
+                                    Circle()
+                                        .fill(ObsidianTokens.surfaceHigh(colorScheme))
+                                        .frame(width: 26, height: 26)
+                                        .overlay(Circle().stroke(ObsidianTokens.surfaceContainer(colorScheme), lineWidth: 1.5))
+                                }
+                            } else {
+                                ForEach(previewMembers) { p in
+                                    CachedAvatarView(
+                                        urlString: p.avatarURL.isEmpty ? nil : p.avatarURL,
+                                        title: p.primaryName,
+                                        size: 26
+                                    )
+                                    .overlay(Circle().stroke(ObsidianTokens.surfaceContainer(colorScheme), lineWidth: 1.5))
+                                }
+                            }
+                            if extraCount > 0 {
+                                Text("+\(extraCount)")
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                                    .frame(width: 26, height: 26)
+                                    .background(ObsidianTokens.surfaceHigh(colorScheme), in: Circle())
+                                    .overlay(Circle().stroke(ObsidianTokens.surfaceContainer(colorScheme), lineWidth: 1.5))
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(store.l10n.isVietnamese ? "Thành viên" : "Members") (\(memberCountDisplay))")
+                                .font(.googleSans(size: 12.5, weight: .semibold))
+                                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                            if let sub = store.activeHeader?.subtitle, !sub.isEmpty, sub != "End-to-end encrypted" {
+                                Text(sub)
+                                    .font(.googleSans(size: 11))
+                                    .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(ObsidianTokens.surfaceContainer(colorScheme), in: cardShape)
+                    .overlay {
+                        cardShape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                    }
+                    .contentShape(cardShape)
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Shared Media Header + Shortcut
+            HStack {
+                Text(store.l10n.isVietnamese ? "Ảnh đã chia sẻ" : "Shared media")
+                    .font(.googleSans(size: 12.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                Spacer()
+                Button(store.l10n.isVietnamese ? "Xem tất cả" : "See all") {
+                    zaloSubpage = nil
+                    library = .media
+                }
+                .buttonStyle(.plain)
+                .font(.googleSans(size: 11.5, weight: .medium))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+            }
+            .padding(.horizontal, 2)
+            .padding(.top, 2)
+        }
+        .onAppear {
+            if store.activeThreadIsGroup && store.threadParticipants.isEmpty {
+                store.loadThreadParticipants()
             }
         }
+    }
+
+    private var membersTabContent: some View {
+        let cardShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return VStack(alignment: .leading, spacing: 8) {
+            membersSectionContent
+        }
+        .padding(8)
+        .background(ObsidianTokens.surfaceContainer(colorScheme), in: cardShape)
+        .overlay {
+            cardShape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+        }
+    }
+
+    private var filesTabContent: some View {
+        let cardShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return VStack(spacing: 0) {
+            ForEach(Array(SharedTab.allCases.enumerated()), id: \.element) { idx, tab in
+                if idx > 0 { infoCardDivider }
+                infoCardRow(icon: tab.solarIcon, title: tab.rawValue) {
+                    zaloSubpage = nil
+                    library = tab
+                }
+            }
+        }
+        .background(ObsidianTokens.surfaceContainer(colorScheme), in: cardShape)
+        .overlay {
+            cardShape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+        }
+    }
+
+    private var infoFooter: some View {
+        VStack(spacing: 2) {
+            if store.activeProviderID == .messenger {
+                footerActionRow(icon: .shieldLock, title: store.l10n.restoreEncrypted) {
+                    store.openRestoreMessagesSheet()
+                }
+            }
+            if store.activeProviderID == .zalo,
+               let zalo = store.zaloSession,
+               let threadID = store.selectedThreadID {
+                let isHidden = zalo.hiddenThreadsUnlocked && zalo.hiddenZaloThreads.contains(where: { $0.id == threadID })
+                footerActionRow(
+                    icon: isHidden ? .eye : .eyeOff,
+                    title: isHidden ? store.l10n.threadInfo.unhideChat : store.l10n.threadInfo.hideChatLocally
+                ) {
+                    let nextHidden = !zalo.hiddenZaloThreads.contains(where: { $0.id == threadID })
+                    Task { await zalo.setThreadHidden(threadID, hidden: nextHidden) }
+                }
+            }
+            footerActionRow(icon: .refresh, title: store.l10n.resyncChat) {
+                store.forceSync()
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(ObsidianTokens.outlineVariant(colorScheme))
+                .frame(height: 1)
+        }
+    }
+
+    private var infoCardDivider: some View {
+        Rectangle()
+            .fill(ObsidianTokens.outlineVariant(colorScheme))
+            .frame(height: 1)
+    }
+
+    private func infoCardRow(icon: SolarIconName, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                SolarIcon(name: icon, size: 15)
+                    .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                    .frame(width: 18)
+                Text(title)
+                    .font(.googleSans(size: 12.5, weight: .medium))
+                    .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTokens.outline(colorScheme))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func footerActionRow(icon: SolarIconName, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                SolarIcon(name: icon, size: 15)
+                    .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                    .frame(width: 18)
+                Text(title)
+                    .font(.googleSans(size: 12.5, weight: .medium))
+                    .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func quickActionButton(icon: SolarIconName, label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {

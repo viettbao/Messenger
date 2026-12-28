@@ -302,15 +302,38 @@ struct SidebarView: View {
                     .scrollIndicators(.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    VStack(spacing: 10) {
-                        SolarIcon(name: .chatRoundDots, size: 28)
-                            .foregroundStyle(.secondary)
-                        Text(store.l10n.noConversations)
-                            .font(.googleSans(size: 14, weight: .semibold))
-                        Text(store.l10n.tryAnotherFilter)
-                            .font(.googleSans(size: 12))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                    VStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+                                .fill(ObsidianTokens.surfaceContainer(colorScheme))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+                                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                                }
+                            SolarIcon(name: .chatRoundDots, size: 20)
+                                .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                        }
+                        .frame(width: 44, height: 44)
+                        VStack(spacing: 4) {
+                            Text(store.l10n.noConversations)
+                                .font(.googleSans(size: 13.5, weight: .semibold))
+                                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                                .multilineTextAlignment(.center)
+                            Text(store.l10n.tryAnotherFilter)
+                                .font(.googleSans(size: 12))
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                                .multilineTextAlignment(.center)
+                        }
+                        Button {
+                            store.forceSync()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                Text(store.l10n.isVietnamese ? "Đồng bộ lại" : "Sync again")
+                            }
+                        }
+                        .buttonStyle(ObsidianSecondaryButtonStyle(height: 32, horizontalPadding: 14))
                         if false, case .provider(.zalo) = store.route, let zalo = store.zaloSession,
                            store.searchQuery.isEmpty && !store.showUnreadOnly {
                             ZaloPhoneSyncControls(store: zalo)
