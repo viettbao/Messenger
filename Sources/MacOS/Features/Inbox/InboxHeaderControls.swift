@@ -184,7 +184,7 @@ struct InboxSyncButton: View {
         } label: {
             Image(systemName: iconName)
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(foregroundColor)
+                .foregroundStyle(isWarning ? foregroundColor : ObsidianTokens.onSurfaceVariant(colorScheme))
                 .rotationEffect(.degrees(isSpinning && rotating && !reduceMotion ? 360 : 0))
                 .animation(
                     isSpinning && !reduceMotion
@@ -192,18 +192,16 @@ struct InboxSyncButton: View {
                         : .default,
                     value: rotating
                 )
-                .frame(width: 34, height: 34)
-                .nativeGlass(in: Circle())
                 .overlay(alignment: .topTrailing) {
                     if isWarning {
                         Circle()
-                            .fill(state == .expired ? Color.red : Color.orange)
-                            .frame(width: 8, height: 8)
-                            .offset(x: -2, y: 2)
+                            .fill(state == .expired ? ObsidianTokens.error : ObsidianTokens.warning)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 6, y: -6)
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ObsidianIconButtonStyle(size: 32, cornerRadius: ObsidianTokens.Radius.regular))
         .help(helpText)
         .accessibilityLabel(helpText)
         .onAppear {
@@ -223,12 +221,9 @@ struct InboxCollapseButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "sidebar.left")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.primary.opacity(0.85))
-                .frame(width: 34, height: 34)
-                .nativeGlass(in: Circle())
+                .font(.system(size: 13.5, weight: .medium))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ObsidianIconButtonStyle(size: 32, cornerRadius: ObsidianTokens.Radius.regular))
         .help("Hide chat list")
         .accessibilityLabel("Hide chat list")
     }

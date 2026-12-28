@@ -23,17 +23,17 @@ struct NavigationRailView: View {
     @Environment(\.liquidGlassEnabled) private var liquidGlassEnabled
     @Environment(\.colorScheme) private var colorScheme
 
-    private let selectionBlue = Color(red: 0.00, green: 0.52, blue: 1.00)
-    private let selectionAnimation = Animation.timingCurve(0.22, 0.75, 0.25, 1, duration: 0.34)
-    private let reorderSwapAnimation = Animation.spring(duration: 0.42, bounce: 0.08)
-    private let reorderDropAnimation = Animation.spring(duration: 0.30, bounce: 0.08)
-    private let rowPitch: CGFloat = 54
-    /// Mức trộn với màu nền: càng lớn càng nhạt (màu luôn đặc, không trong suốt).
-    private let selectionLightenAmount: Double = 0.57
+    private let selectionBlue = ObsidianTokens.primaryContainer
+    private let selectionAnimation = ObsidianTokens.Motion.panelTransition
+    private let reorderSwapAnimation = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.22)
+    private let reorderDropAnimation = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.16)
+    private let rowPitch: CGFloat = 52
     private let badgeTextYOffset: CGFloat = -0.5
     private var navigationRoutes: [WorkspaceRoute] { [.unified] + store.connectedProviders.map { .provider($0) } }
     private var selectionPosition: CGFloat { CGFloat(navigationRoutes.firstIndex(of: store.route) ?? 0) }
-    private var railWidth: CGFloat { isExpanded ? 190 : 50 }
+    private var railWidth: CGFloat {
+        isExpanded ? ObsidianTokens.Layout.railExpandedWidth : ObsidianTokens.Layout.railCollapsedWidth
+    }
     private var profileName: String {
         guard let name = store.profile?.name, !name.isEmpty else { return "Messenger" }
         return name
@@ -48,26 +48,35 @@ struct NavigationRailView: View {
         return nil
     }
 
-    /// Màu chọn dạng đặc: trộn màu gốc với trắng (light) hoặc xám tối (dark).
+    /// Flat cobalt selection fill matching Stitch Obsidian Precision.
     private var selectionFill: Color {
-        selectionColor(for: store.route).blended(
-            with: colorScheme == .dark ? Color(white: 0.12) : .white,
-            amount: selectionLightenAmount
-        )
+        selectionColor(for: store.route)
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             navigationItems
             if !ConnectPlatformOptions.available(store.availableProviders, connected: store.connectedProviders).isEmpty {
+                Rectangle()
+                    .fill(ObsidianTokens.outlineVariant(colorScheme))
+                    .frame(width: isExpanded ? nil : 28, height: 1)
+                    .padding(.horizontal, isExpanded ? 10 : 0)
+                    .padding(.vertical, 2)
+
                 Button(action: onAddProvider) {
                     Image(systemName: "plus")
-                        .font(.system(size: 15.2, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.72))
-                        .frame(width: 36.8, height: 36.8)
-                        .background { inactiveItemBackground.clipShape(Circle()) }
-                        .contentShape(Circle())
-                        .frame(width: 46, height: 46, alignment: .center)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                        .frame(width: isExpanded ? nil : 44, height: 44)
+                        .frame(maxWidth: isExpanded ? .infinity : nil)
+                        .background(
+                            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+                                .strokeBorder(
+                                    ObsidianTokens.outlineVariant(colorScheme),
+                                    style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -79,9 +88,9 @@ struct NavigationRailView: View {
             if !isExpanded { updateButton }
             footer
         }
-        .padding(.horizontal, isExpanded ? 4 : 2)
-        .padding(.top, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, isExpanded ? 10 : 8)
+        .padding(.top, 16)
+        .padding(.bottom, 16)
         .frame(width: railWidth)
         .frame(maxHeight: .infinity)
         .alert(store.l10n.inbox.unableToSignOut, isPresented: Binding(
@@ -221,7 +230,7 @@ struct NavigationRailView: View {
     }
 
     private func draggedItemBackground(for route: WorkspaceRoute) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
         return Group {
             if store.route == route {
                 shape.fill(selectionFill)
@@ -235,11 +244,12 @@ struct NavigationRailView: View {
 
     private func selectionColor(for route: WorkspaceRoute) -> Color {
         if case .provider(let provider) = route { return provider.inboxThemeColor }
-        return selectionBlue
+        return ObsidianTokens.primaryContainer
     }
 
     private func workspaceButton(title: String, icon: SolarIconName, route: WorkspaceRoute, isDragging: Bool = false) -> some View {
         let selected = store.route == route
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
         return Button {
             if suppressNextTap {
                 suppressNextTap = false
@@ -250,47 +260,41 @@ struct NavigationRailView: View {
             HStack(spacing: 12) {
                 Group {
                     if route == .provider(.messenger) {
-                        MessengerBubbleLogo(size: 23.1)
+                        MessengerBubbleLogo(size: 22)
                     } else if case .provider(let provider) = route {
-                        ProviderMark(provider: provider, size: 28)
+                        ProviderMark(provider: provider, size: 24)
                     } else {
                         SolarIcon(name: icon, size: 20)
                     }
                 }
-                .frame(width: 28, height: 28)
+                .frame(width: 24, height: 24)
                 if isExpanded {
                     Text(title)
-                        .font(.googleSans(size: 14, weight: selected ? .semibold : .medium))
+                        .font(.googleSans(size: 13.5, weight: selected ? .semibold : .medium))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                 }
             }
-            .foregroundStyle(selected ? .white : Color.primary.opacity(0.72))
-            .padding(.horizontal, isExpanded ? 8 : 0)
-            .frame(maxWidth: .infinity, minHeight: 46, alignment: isExpanded ? .leading : .center)
-            .frame(width: isExpanded ? nil : 46, height: isExpanded ? nil : 46)
+            .foregroundStyle(selected ? .white : ObsidianTokens.onSurface(colorScheme))
+            .padding(.horizontal, isExpanded ? 10 : 0)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: isExpanded ? .leading : .center)
+            .frame(width: isExpanded ? nil : 44, height: isExpanded ? nil : 44)
             .background {
                 ZStack {
                     if isDragging {
                         draggedItemBackground(for: route)
                     } else if selected && draggingProvider != nil {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(selectionFill)
+                        shape.fill(selectionFill)
                     } else if !selected {
                         inactiveItemBackground
                     }
-                    GeometryReader { geometry in
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07))
-                            .offset(x: !selected && draggingProvider == nil && hoveredRoute == route ? 0 : geometry.size.width)
+                    if !selected && draggingProvider == nil && hoveredRoute == route {
+                        shape.fill(ObsidianTokens.surfaceHigh(colorScheme))
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hoveredRoute)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                 }
                 .allowsHitTesting(false)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
@@ -307,20 +311,15 @@ struct NavigationRailView: View {
         .zIndex(selected ? 1 : 0)
         .overlay(alignment: .topTrailing) {
             if let count = badgeCount(for: route), count > 0 {
-                let diameter: CGFloat = count > 99 ? 25 : (count > 9 ? 21 : 18)
-                ZStack {
-                    Circle().fill(Color.red)
-                    Text(count > 99 ? "99+" : "\(count)")
-                        .font(.system(size: 9, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .offset(y: badgeTextYOffset)
-                }
-                .frame(width: diameter, height: diameter)
-                .offset(x: 4, y: -5)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                Text(count > 99 ? "99+" : "\(count)")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(ObsidianTokens.error, in: Capsule())
+                    .offset(x: 5, y: -5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .help(title)
@@ -337,8 +336,12 @@ struct NavigationRailView: View {
     }
 
     private var inactiveItemBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return Color.clear.nativeGlass(in: shape)
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return shape
+            .fill(ObsidianTokens.surfaceContainer(colorScheme))
+            .overlay {
+                shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+            }
     }
 
     @ViewBuilder
@@ -450,12 +453,22 @@ struct NavigationRailView: View {
                         .frame(width: size, height: size)
                 }
             }
+            .overlay {
+                Circle()
+                    .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+            }
             .contentShape(Circle())
+            .overlay(alignment: .bottomTrailing) {
+                Circle()
+                    .fill(ObsidianTokens.success)
+                    .frame(width: 10, height: 10)
+                    .overlay(Circle().stroke(ObsidianTokens.surfaceLowest(colorScheme), lineWidth: 2))
+            }
             .overlay(alignment: .topTrailing) {
                 if store.activeProviderID == .zalo,
                    store.zaloSession?.inactiveUnreadCounts.values.contains(where: { $0 > 0 }) == true {
-                    Circle().fill(.red).frame(width: 9, height: 9)
-                        .overlay(Circle().stroke(.background, lineWidth: 1.5))
+                    Circle().fill(ObsidianTokens.error).frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(ObsidianTokens.surfaceLowest(colorScheme), lineWidth: 1.5))
                         .offset(x: 1, y: -1)
                 }
             }
@@ -521,16 +534,20 @@ struct NavigationRailView: View {
     }
 
     private var collapseButton: some View {
-        Button {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+        return Button {
             onToggleExpand()
         } label: {
-            SolarIcon(name: isExpanded ? .panelLeftClose : .panelLeftOpen, size: 14)
+            SolarIcon(name: isExpanded ? .panelLeftClose : .panelLeftOpen, size: 15)
                 .frame(width: 36, height: 36)
-                .foregroundStyle(.secondary)
-                .nativeGlass(in: Circle())
-                .contentShape(Circle())
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                .background(ObsidianTokens.surfaceContainer(colorScheme), in: shape)
+                .overlay {
+                    shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+                .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ObsidianIconButtonStyle(size: 36, cornerRadius: ObsidianTokens.Radius.regular))
         .help(isExpanded ? "Collapse navigation" : "Expand navigation")
         .accessibilityLabel(isExpanded ? "Collapse navigation" : "Expand navigation")
     }
@@ -566,13 +583,13 @@ private struct RailSelectionShape: Shape {
     func path(in rect: CGRect) -> Path {
         let p = min(max(0, position), CGFloat(max(0, rowCount - 1)))
         let fraction = p - floor(p)
-        let stretch = sin(.pi * fraction) * 18
-        let center = 23 + p * 54
-        let top = center - 23 - stretch / 2
-        let bottom = center + 23 + stretch / 2
+        let stretch = sin(.pi * fraction) * 14
+        let center = 22 + p * 52
+        let top = center - 22 - stretch / 2
+        let bottom = center + 22 + stretch / 2
         let topInset = movingDown ? stretch * 0.65 : 0
         let bottomInset = movingDown ? 0 : stretch * 0.65
-        let r: CGFloat = 14
+        let r: CGFloat = ObsidianTokens.Radius.lg
         let w = rect.width
         let middle = (top + bottom) / 2
         var path = Path()

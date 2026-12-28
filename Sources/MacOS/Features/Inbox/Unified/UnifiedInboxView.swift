@@ -14,15 +14,16 @@ struct UnifiedInboxView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(store.allInboxTitle)
-                        .font(.googleSans(size: 20, weight: .bold))
+                        .font(.googleSans(size: 18, weight: .semibold))
+                        .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .layoutPriority(1)
                     Spacer(minLength: 8)
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         InboxSyncButton(
                             state: store.unifiedRecoveryState,
                             l10n: store.l10n,
@@ -35,47 +36,104 @@ struct UnifiedInboxView: View {
                         }
                     }
                 }
-                HStack(spacing: 7) {
-                    SolarIcon(name: .magnifier, size: 13).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    SolarIcon(name: .magnifier, size: 15)
+                        .foregroundStyle(ObsidianTokens.outline(colorScheme))
                     TextField(store.l10n.chat.searchConversations, text: $store.unifiedSearch)
                         .textFieldStyle(.plain)
-                        .font(.googleSans(size: 12))
+                        .font(.googleSans(size: 13))
+                        .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                         .focused($searchFocused)
                         .onChange(of: store.searchFocusTrigger) { _, _ in searchFocused = true }
                     if !store.unifiedSearch.isEmpty {
                         Button { store.unifiedSearch = "" } label: {
-                            SolarIcon(name: .closeCircle, size: 13).foregroundStyle(.secondary)
+                            SolarIcon(name: .closeCircle, size: 14)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }.buttonStyle(.plain)
                     } else {
                         Button { store.showQuickSwitcher = true } label: {
-                            Text("⌘K").font(.googleSans(size: 10.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            Text("⌘K")
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    ObsidianTokens.surfaceHigh(colorScheme),
+                                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                                }
                         }.buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 11)
-                .liquidGlassSingleLineInput(cornerRadius: 14, isFocused: searchFocused, accent: store.accentTheme.color)
-                HStack(spacing: 7) {
-                    InboxFilterPill(title: store.l10n.filterAll, isSelected: !store.unifiedUnreadOnly, accent: store.accentTheme.color) {
-                        store.unifiedUnreadOnly = false
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                        .strokeBorder(
+                            searchFocused ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.outlineVariant(colorScheme),
+                            lineWidth: 1
+                        )
+                }
+
+                // Segmented Filter Tabs (2 balanced tabs) + optional Zalo Category button
+                HStack(spacing: 6) {
+                    let unreadTitle = store.l10n.filterUnread(0)
+                        .replacingOccurrences(of: " (0)", with: "")
+                        .replacingOccurrences(of: " 0", with: "")
+                    HStack(spacing: 2) {
+                        obsidianTabButton(
+                            title: store.l10n.filterAll,
+                            badgeCount: nil,
+                            isSelected: !store.unifiedUnreadOnly
+                        ) {
+                            store.unifiedUnreadOnly = false
+                        }
+                        obsidianTabButton(
+                            title: unreadTitle,
+                            badgeCount: store.totalUnreadCount,
+                            isSelected: store.unifiedUnreadOnly
+                        ) {
+                            store.unifiedUnreadOnly = true
+                        }
                     }
-                    InboxFilterPill(title: store.l10n.filterUnread(store.totalUnreadCount), isSelected: store.unifiedUnreadOnly, accent: store.accentTheme.color) {
-                        store.unifiedUnreadOnly = true
+                    .padding(3)
+                    .background(
+                        ObsidianTokens.surfaceContainer(colorScheme),
+                        in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                            .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                     }
-                    Spacer()
+
                     if let zalo = store.zaloSession, let adapter = store.zaloAdapter,
                        !adapter.connectedStores.isEmpty {
                         ZaloCategoryFilterButton(store: zalo, accounts: adapter.connectedAccountOptions,
                                                  accountSelection: $store.unifiedZaloAccountIDs)
+                            .padding(.horizontal, 8)
+                            .frame(height: 34)
+                            .background(
+                                ObsidianTokens.surfaceContainer(colorScheme),
+                                in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                                    .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
-            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5).padding(.horizontal, 14)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
 
             if store.unifiedConversations.isEmpty && store.isLoadingThreads {
                 ThreadListSkeletonView(count: 9, isCompact: store.bubbleDensity == .compact)
@@ -133,6 +191,38 @@ struct UnifiedInboxView: View {
             Button(store.l10n.common.cancel, role: .cancel) { blocking = nil }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func obsidianTabButton(
+        title: String,
+        badgeCount: Int?,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.googleSans(size: 12, weight: .medium))
+                    .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                if let badgeCount, badgeCount > 0 {
+                    Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(ObsidianTokens.onPrimaryContainer)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(ObsidianTokens.primaryContainer, in: Capsule())
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 26)
+            .background(
+                isSelected ? ObsidianTokens.surfaceHigh(colorScheme) : Color.clear,
+                in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private func makeUnifiedTableActions() -> InboxTableActions {
@@ -305,11 +395,8 @@ private struct UnifiedNewChatButton: View {
             }
         } label: {
             SolarIcon(name: .penNewSquare, size: 15)
-                .foregroundStyle(.primary.opacity(0.85))
-                .frame(width: 34, height: 34)
-                .nativeGlass(in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ObsidianPrimaryIconButtonStyle(size: 32, cornerRadius: ObsidianTokens.Radius.regular))
         .help(store.l10n.newChat)
         .accessibilityLabel(store.l10n.newChat)
         .background {

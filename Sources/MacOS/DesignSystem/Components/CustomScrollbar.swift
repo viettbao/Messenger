@@ -239,29 +239,9 @@ struct CustomScrollbarOverlay: View {
 
     @ViewBuilder
     private func scrollbarThumb(isActive: Bool, thumbHeight: CGFloat) -> some View {
-        if usesGlass {
-            Capsule()
-                .fill(Color.primary.opacity(isActive ? 0.28 : 0.16))
-                .frame(width: isActive ? 8 : 6.5, height: thumbHeight)
-                .nativeGlass(in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(
-                            Color.white.opacity(colorScheme == .dark ? 0.24 : 0.55),
-                            lineWidth: 0.5
-                        )
-                        .allowsHitTesting(false)
-                }
-                .shadow(
-                    color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10),
-                    radius: isActive ? 4 : 2.5,
-                    y: 1
-                )
-        } else {
-            Capsule()
-                .fill(Color.primary.opacity(isActive ? 0.45 : 0.28))
-                .frame(width: isActive ? 7 : 6, height: thumbHeight)
-        }
+        Capsule()
+            .fill(isActive ? ObsidianTokens.surfaceHighest(colorScheme) : ObsidianTokens.outlineVariant(colorScheme))
+            .frame(width: isActive ? 7 : 6, height: thumbHeight)
     }
 }
 

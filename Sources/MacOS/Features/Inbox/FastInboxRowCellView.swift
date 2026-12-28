@@ -67,18 +67,17 @@ final class FastInboxRowCellView: NSTableCellView {
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
 
-        rowBackgroundLayer.cornerRadius = 14
+        rowBackgroundLayer.cornerRadius = ObsidianTokens.Radius.regular
         rowBackgroundLayer.masksToBounds = true
         layer?.addSublayer(rowBackgroundLayer)
 
         addSubview(selectionGlassView)
 
-        providerGradientLayer.startPoint = CGPoint(x: 0, y: 0.5)
-        providerGradientLayer.endPoint = CGPoint(x: 1, y: 0.5)
+        providerGradientLayer.isHidden = true
         rowBackgroundLayer.addSublayer(providerGradientLayer)
 
         rowBorderLayer.fillColor = NSColor.clear.cgColor
-        rowBorderLayer.lineWidth = 0.85
+        rowBorderLayer.lineWidth = 1.0
         layer?.addSublayer(rowBorderLayer)
 
         avatarContainer.wantsLayer = true
@@ -201,14 +200,13 @@ final class FastInboxRowCellView: NSTableCellView {
         let thread = model.thread
         let isDark = config.colorScheme == .dark
         let selectedTextWhite = model.isSelected && !config.liquidGlassEnabled && isDark
-        let selectedTextBlack = model.isSelected && !isDark
 
         titleLabel.stringValue = thread.title
         titleLabel.font = GoogleSansFont.nsFont(
-            size: model.isCompact ? 13 : 13.5,
-            weight: thread.isUnread ? .bold : .semibold
+            size: model.isCompact ? 13 : 14,
+            weight: thread.isUnread ? .semibold : .medium
         )
-        titleLabel.textColor = selectedTextWhite ? .white : (selectedTextBlack ? .black : .labelColor)
+        titleLabel.textColor = ObsidianTokens.nsOnSurface(isDark)
 
         pinImageView.isHidden = !model.isPinned
         warningImageView.isHidden = !model.hasUncertainSend
@@ -218,23 +216,23 @@ final class FastInboxRowCellView: NSTableCellView {
         if hasDraft {
             timestampLabel.isHidden = false
             timestampLabel.stringValue = model.draftStatusText
-            timestampLabel.font = GoogleSansFont.nsFont(size: 11, weight: .medium)
-            timestampLabel.textColor = selectedTextWhite ? .white : .systemRed
+            timestampLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+            timestampLabel.textColor = .systemRed
         } else if !thread.timestampText.isEmpty {
             timestampLabel.isHidden = false
             timestampLabel.stringValue = thread.timestampText
-            timestampLabel.font = GoogleSansFont.nsFont(size: 11, weight: thread.isUnread ? .semibold : .regular)
-            timestampLabel.textColor = selectedTextWhite
-                ? .white
-                : (selectedTextBlack ? NSColor.black.withAlphaComponent(0.75) : (thread.isUnread ? NSColor(model.accentColor) : .secondaryLabelColor))
+            timestampLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+            timestampLabel.textColor = thread.isUnread
+                ? (isDark ? ObsidianTokens.nsPrimary : ObsidianTokens.nsPrimaryContainer)
+                : ObsidianTokens.nsOutline(isDark)
         } else {
             timestampLabel.isHidden = true
         }
 
-        snippetLabel.font = GoogleSansFont.nsFont(size: 12, weight: thread.isUnread ? .medium : .regular)
-        let snippetColor = selectedTextWhite
-            ? NSColor.white.withAlphaComponent(0.84)
-            : (selectedTextBlack ? NSColor.black.withAlphaComponent(0.84) : (thread.isUnread ? .labelColor : .secondaryLabelColor))
+        snippetLabel.font = GoogleSansFont.nsFont(size: model.isCompact ? 12 : 12.5, weight: .regular)
+        let snippetColor = thread.isUnread
+            ? ObsidianTokens.nsOnSurface(isDark)
+            : ObsidianTokens.nsOnSurfaceVariant(isDark)
         snippetLabel.textColor = snippetColor
         let hasDraftSnippet = model.draftPreview.flatMap { $0.isEmpty ? nil : $0 } != nil
         let display: Conversation.SnippetDisplay
@@ -282,10 +280,9 @@ final class FastInboxRowCellView: NSTableCellView {
 
         mutedImageView.isHidden = !thread.isMuted
         unreadDotLayer.isHidden = !thread.isUnread
-        unreadDotLayer.backgroundColor = NSColor(model.accentColor).cgColor
+        unreadDotLayer.backgroundColor = ObsidianTokens.nsPrimaryContainer.cgColor
 
-        unreadRingLayer.isHidden = !(config.liquidGlassEnabled && thread.isUnread)
-        unreadRingLayer.strokeColor = NSColor(model.accentColor).withAlphaComponent(0.65).cgColor
+        unreadRingLayer.isHidden = true
 
         if model.isSelecting {
             selectionCheckView.isHidden = false
@@ -296,8 +293,10 @@ final class FastInboxRowCellView: NSTableCellView {
             selectionCheckView.isHidden = true
         }
 
-        let avatarSize: CGFloat = model.isCompact ? 36 : 44
+        let avatarSize: CGFloat = model.isCompact ? 36 : 40
         configureAccountBadge(model.accountAvatar, avatarSize: avatarSize, isDark: isDark)
+        primaryAvatarView.layer?.borderWidth = 1
+        primaryAvatarView.layer?.borderColor = ObsidianTokens.nsOutlineVariant(isDark).cgColor
         if model.accountAvatar != nil {
             avatarMaskLayer.contents = ProviderBadgeImageCache.accountMask(avatarSize: avatarSize, showsProvider: model.provider != nil)
             avatarMaskLayer.contentsGravity = .resize
@@ -305,28 +304,17 @@ final class FastInboxRowCellView: NSTableCellView {
         }
         if let provider = model.provider {
             providerBadgeView.isHidden = false
-            let size: CGFloat = model.isCompact ? 36 : 44
-            providerBadgeView.image = ProviderBadgeImageCache.badgeImage(for: provider, size: size * InboxAvatarBadgeLayout.platformScale)
+            providerBadgeView.image = ProviderBadgeImageCache.badgeImage(for: provider, size: avatarSize * InboxAvatarBadgeLayout.platformScale)
             if model.accountAvatar != nil {
                 // The account mask already includes the platform badge cutout.
-            } else if let maskCG = ProviderBadgeImageCache.cutoutMaskImage(for: provider, avatarSize: size, gap: 1) {
+            } else if let maskCG = ProviderBadgeImageCache.cutoutMaskImage(for: provider, avatarSize: avatarSize, gap: 1.5) {
                 avatarMaskLayer.contents = maskCG
                 avatarMaskLayer.contentsGravity = .resize
                 avatarContainer.layer?.mask = avatarMaskLayer
             } else {
                 avatarContainer.layer?.mask = nil
             }
-
-            let pColor = NSColor(provider.inboxThemeColor)
-            providerGradientLayer.isHidden = false
-            providerGradientLayer.colors = [
-                pColor.withAlphaComponent(0.72).cgColor,
-                pColor.withAlphaComponent(0.56).cgColor,
-                pColor.withAlphaComponent(0.30).cgColor,
-                pColor.withAlphaComponent(0.09).cgColor,
-                pColor.withAlphaComponent(0).cgColor
-            ]
-            providerGradientLayer.locations = [0, 0.25, 0.52, 0.78, 1]
+            providerGradientLayer.isHidden = true
         } else {
             providerBadgeView.isHidden = true
             if model.accountAvatar == nil { avatarContainer.layer?.mask = nil }
@@ -395,29 +383,15 @@ final class FastInboxRowCellView: NSTableCellView {
         let selColor = NSColor(model.selectionColor)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if model.isSelected && config.liquidGlassEnabled {
-            selectionGlassView.isHidden = false
-            selectionGlassView.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
-            if #available(macOS 26.0, *) {
-                if let glass = selectionGlassView as? NSGlassEffectView {
-                    glass.tintColor = selColor.withAlphaComponent(isDark ? 0.30 : 0.20)
-                }
-                rowBackgroundLayer.backgroundColor = NSColor.clear.cgColor
-            } else {
-                rowBackgroundLayer.backgroundColor = selColor.withAlphaComponent(isDark ? 0.22 : 0.14).cgColor
-            }
-            rowBorderLayer.isHidden = true
-        } else if model.isSelected {
-            selectionGlassView.isHidden = true
-            let alpha: CGFloat = isDark ? 0.18 : 0.12
-            rowBackgroundLayer.backgroundColor = selColor.withAlphaComponent(alpha).cgColor
-            rowBorderLayer.isHidden = true
+        selectionGlassView.isHidden = true
+        if model.isSelected {
+            rowBackgroundLayer.backgroundColor = ObsidianTokens.nsSurfaceContainer(isDark).cgColor
+            rowBorderLayer.strokeColor = ObsidianTokens.nsOutlineVariant(isDark).cgColor
+            rowBorderLayer.isHidden = false
         } else if isHovered {
-            selectionGlassView.isHidden = true
-            rowBackgroundLayer.backgroundColor = NSColor.labelColor.withAlphaComponent(isDark ? 0.07 : 0.045).cgColor
+            rowBackgroundLayer.backgroundColor = ObsidianTokens.nsSurfaceContainer(isDark).cgColor
             rowBorderLayer.isHidden = true
         } else {
-            selectionGlassView.isHidden = true
             rowBackgroundLayer.backgroundColor = NSColor.clear.cgColor
             rowBorderLayer.isHidden = true
         }
@@ -451,7 +425,7 @@ final class FastInboxRowCellView: NSTableCellView {
     }
 
     private func configureAvatars(thread: Conversation, isCompact: Bool, isDark: Bool) {
-        let size: CGFloat = isCompact ? 36 : 44
+        let size: CGFloat = isCompact ? 36 : 40
         let members = Array((thread.avatarMembers ?? []).prefix(4))
         let totalCount = max(thread.memberCount ?? 0, members.count)
         let showCountBadge = totalCount > 4
@@ -531,20 +505,24 @@ final class FastInboxRowCellView: NSTableCellView {
         let height = bounds.height
         guard width > 20, height > 10 else { return }
 
-        let rowRect = CGRect(x: 10, y: 2, width: max(20, width - 27), height: max(20, height - 4))
-        let avatarSize: CGFloat = model.isCompact ? 36 : 44
+        let rowRect = CGRect(x: 8, y: 1, width: max(20, width - 16), height: max(20, height - 2))
+        let avatarSize: CGFloat = model.isCompact ? 36 : 40
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         rowBackgroundLayer.frame = rowRect
         selectionGlassView.frame = rowRect
         rowBorderLayer.frame = rowRect
-        rowBorderLayer.path = CGPath(roundedRect: rowBorderLayer.bounds.insetBy(dx: 0.425, dy: 0.425), cornerWidth: 14, cornerHeight: 14, transform: nil)
-        providerGradientLayer.frame = CGRect(x: 0, y: 0, width: avatarSize * 3, height: rowRect.height)
+        rowBorderLayer.path = CGPath(
+            roundedRect: rowBorderLayer.bounds.insetBy(dx: 0.5, dy: 0.5),
+            cornerWidth: ObsidianTokens.Radius.regular,
+            cornerHeight: ObsidianTokens.Radius.regular,
+            transform: nil
+        )
         hoverOverlayLayer.frame = CGRect(x: max(0, rowRect.width - 90), y: 0, width: 90, height: rowRect.height)
         CATransaction.commit()
 
-        let avatarX = rowRect.minX + 10
+        let avatarX = rowRect.minX + 12
         let avatarY = rowRect.minY + (rowRect.height - avatarSize) * 0.5
         avatarContainer.frame = CGRect(x: avatarX, y: avatarY, width: avatarSize, height: avatarSize)
         CATransaction.begin()
@@ -587,8 +565,8 @@ final class FastInboxRowCellView: NSTableCellView {
         }
         if !providerBadgeView.isHidden {
             let markSize = avatarSize * InboxAvatarBadgeLayout.platformScale
-            let centerX = avatarX + avatarSize * 0.5 - avatarSize * 0.30
-            let centerY = avatarY + avatarSize * 0.5 - avatarSize * 0.30
+            let centerX = avatarX + avatarSize * 0.5 + avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor
+            let centerY = avatarY + avatarSize * 0.5 + avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor
             providerBadgeView.frame = CGRect(
                 x: centerX - markSize * 0.5,
                 y: centerY - markSize * 0.5,
@@ -597,19 +575,34 @@ final class FastInboxRowCellView: NSTableCellView {
             )
         }
 
-        let textLeading = avatarX + avatarSize + 11
-        let trailingLimit = rowRect.maxX - 10 - (model.isSelecting ? 38 : 0)
+        let textLeading = avatarX + avatarSize + 12
+        let trailingLimit = rowRect.maxX - 12 - (model.isSelecting ? 38 : 0)
 
-        // Top row: title + pin + warning + timestamp
+        // Top row: title + pin + warning + timestamp + unread cobalt dot
         var rightCursor = trailingLimit
+        if !unreadDotLayer.isHidden {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let dotSize: CGFloat = 8
+            let dotTop = rowRect.minY + (model.isCompact ? 11 : 14)
+            unreadDotLayer.frame = CGRect(
+                x: (rightCursor - rowRect.minX) - dotSize,
+                y: dotTop - rowRect.minY,
+                width: dotSize,
+                height: dotSize
+            )
+            unreadDotLayer.cornerRadius = dotSize * 0.5
+            CATransaction.commit()
+            rightCursor -= dotSize + 6
+        }
         if !timestampLabel.isHidden {
             timestampLabel.sizeToFit()
             let tsW = min(72, ceil(timestampLabel.frame.width))
-            timestampLabel.frame = CGRect(x: rightCursor - tsW, y: rowRect.minY + (model.isCompact ? 7 : 10), width: tsW, height: 15)
-            rightCursor -= tsW + 4
+            timestampLabel.frame = CGRect(x: rightCursor - tsW, y: rowRect.minY + (model.isCompact ? 8 : 11), width: tsW, height: 15)
+            rightCursor -= tsW + 6
         }
 
-        let titleTop = rowRect.minY + (model.isCompact ? 6 : 9)
+        let titleTop = rowRect.minY + (model.isCompact ? 7 : 10)
         let titleMaxW = max(24, rightCursor - textLeading)
         var badgesW: CGFloat = 0
         if !pinImageView.isHidden { badgesW += 15 }
@@ -628,17 +621,9 @@ final class FastInboxRowCellView: NSTableCellView {
             warningImageView.frame = CGRect(x: badgeX, y: titleTop + 3, width: 12, height: 12)
         }
 
-        // Bottom row: snippet + muted + unread dot
-        let bottomTop = titleTop + 21
+        // Bottom row: snippet + muted
+        let bottomTop = titleTop + 20
         var bottomRight = trailingLimit
-        if !unreadDotLayer.isHidden {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            unreadDotLayer.frame = CGRect(x: (bottomRight - rowRect.minX) - 9, y: (bottomTop - rowRect.minY) + 3.5, width: 9, height: 9)
-            unreadDotLayer.cornerRadius = 4.5
-            CATransaction.commit()
-            bottomRight -= 14
-        }
         if !mutedImageView.isHidden {
             mutedImageView.frame = CGRect(x: bottomRight - 12, y: bottomTop + 2, width: 11, height: 11)
             bottomRight -= 16

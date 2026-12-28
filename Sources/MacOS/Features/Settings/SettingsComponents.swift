@@ -7,24 +7,20 @@ struct SettingsCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.googleSans(size: 12.5, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .tracking(0.6)
+                .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                .padding(.horizontal, 2)
 
             VStack(spacing: 0) {
                 content()
             }
-            .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-            )
+            .background(ObsidianTokens.surfaceLow(colorScheme), in: shape)
             .overlay {
-                if glassIsEnabled {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.32), lineWidth: 0.75)
-                }
+                shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
             }
         }
     }
@@ -73,11 +69,12 @@ struct SettingsRow<Control: View>: View {
 }
 
 struct SettingsRowDivider: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.065))
-            .frame(height: 0.5)
-            .padding(.horizontal, 14)
+            .fill(ObsidianTokens.outlineVariant(colorScheme))
+            .frame(height: 1)
     }
 }
 
@@ -112,7 +109,14 @@ struct SettingsSegmentedPills<T: Hashable & Identifiable>: View {
             }
         }
         .padding(3)
-        .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            ObsidianTokens.surfaceContainer(colorScheme),
+            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+        }
     }
 }
 
@@ -150,15 +154,15 @@ struct SettingsMenuPill<T: Hashable>: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
             .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07),
-                in: Capsule()
+                ObsidianTokens.surfaceContainer(colorScheme),
+                in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
             )
             .overlay {
-                Capsule()
-                    .strokeBorder(accent.opacity(0.18), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                    .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
             }
         }
         .menuStyle(.borderlessButton)
@@ -173,11 +177,18 @@ struct SettingsMetricBadge: View {
 
     var body: some View {
         Text(value)
-            .font(.googleSans(size: 12, weight: .semibold).monospacedDigit())
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06), in: Capsule())
+            .font(.system(size: 11.5, weight: .medium, design: .monospaced).monospacedDigit())
+            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                ObsidianTokens.surfaceContainer(colorScheme),
+                in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                    .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+            }
     }
 }
 
@@ -186,23 +197,15 @@ struct SettingsActionPill: View {
     var emphasized: Bool = false
     var accent: Color = .accentColor
     let action: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.googleSans(size: 12, weight: .semibold))
-                .foregroundStyle(emphasized ? accent : .primary.opacity(0.88))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    emphasized
-                        ? accent.opacity(colorScheme == .dark ? 0.18 : 0.12)
-                        : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07),
-                    in: Capsule()
-                )
+        if emphasized {
+            Button(title, action: action)
+                .buttonStyle(ObsidianPrimaryButtonStyle(height: 30, horizontalPadding: 14, cornerRadius: ObsidianTokens.Radius.regular))
+        } else {
+            Button(title, action: action)
+                .buttonStyle(ObsidianSecondaryButtonStyle(height: 30, horizontalPadding: 14, cornerRadius: ObsidianTokens.Radius.regular))
         }
-        .buttonStyle(.plain)
     }
 }
 

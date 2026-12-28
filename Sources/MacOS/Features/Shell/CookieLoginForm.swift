@@ -11,6 +11,7 @@ struct CookieLoginForm<Logo: View>: View {
     let login: @MainActor ([String: String]) async throws -> Void
     @ViewBuilder let logo: () -> Logo
     @Environment(\.connectLanguage) private var language
+    @Environment(\.colorScheme) private var colorScheme
     @State private var draft = CookieLoginDraft()
     @State private var values: [String: String] = [:]
     @State private var isImporting = false
@@ -33,10 +34,14 @@ struct CookieLoginForm<Logo: View>: View {
     private var formInnerWidth: CGFloat { columnWidth * 2 + columnSpacing }
 
     var body: some View {
-        VStack(spacing: 16) {
-            logo().accessibilityHidden(true)
+        VStack(spacing: 12) {
+            logo()
+                .scaleEffect(0.72)
+                .frame(height: 58)
+                .accessibilityHidden(true)
             Text(l.auth.welcomeTitle(provider.title))
-                .font(.googleSans(size: 23, weight: .bold))
+                .font(.googleSans(size: 20, weight: .semibold))
+                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
 
             ConnectHelpPanel(lines: [
                 l.auth.cookieStepOpen(site),
@@ -53,16 +58,16 @@ struct CookieLoginForm<Logo: View>: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(style(secondary: true))
+            .buttonStyle(ObsidianSecondaryButtonStyle(height: 36, fillsWidth: true))
             .disabled(controlsDisabled)
-            .opacity(controlsDisabled ? 0.62 : 1)
-            .frame(maxWidth: 360)
+            .frame(maxWidth: 320)
 
             HStack(alignment: .top, spacing: columnSpacing) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(l.auth.required)
-                        .font(.googleSans(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                    Text(l.auth.required.uppercased())
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(ObsidianTokens.outline(colorScheme))
                         .padding(.horizontal, 4)
                     ForEach(requiredFieldNames, id: \.self) { name in
                         cookieInputRow(name)
@@ -71,9 +76,10 @@ struct CookieLoginForm<Logo: View>: View {
                 .frame(width: columnWidth, alignment: .top)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(l.auth.optional)
-                        .font(.googleSans(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                    Text(l.auth.optional.uppercased())
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(ObsidianTokens.outline(colorScheme))
                         .padding(.horizontal, 4)
                     ForEach(optionalFieldNames, id: \.self) { name in
                         cookieInputRow(name)
@@ -97,10 +103,9 @@ struct CookieLoginForm<Logo: View>: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(style(secondary: !draft.canSubmit && !busy))
+            .buttonStyle(ObsidianPrimaryButtonStyle(height: 36, fillsWidth: true))
             .disabled(!draft.canSubmit || isImporting)
-            .opacity(draft.canSubmit || busy ? 1 : 0.62)
-            .frame(maxWidth: 360)
+            .frame(maxWidth: 320)
 
             HStack(spacing: 6) {
                 if draft.status == .ready && importError == nil && !isImporting {
@@ -124,7 +129,7 @@ struct CookieLoginForm<Logo: View>: View {
         }
         .frame(width: formInnerWidth)
         .padding(.horizontal, 24)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
         .onDisappear {
             importTask?.cancel()
             importTask = nil

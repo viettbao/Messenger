@@ -37,19 +37,20 @@ struct SettingsView: View {
     private var accent: Color { store.accentTheme.color }
 
     var body: some View {
-        HStack(spacing: 0) {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)
+        return HStack(spacing: 0) {
             sidebarColumn
 
             Rectangle()
-                .fill(Color.primary.opacity(0.08))
-                .frame(width: 0.5)
+                .fill(ObsidianTokens.outlineVariant(colorScheme))
+                .frame(width: 1)
 
             VStack(spacing: 0) {
                 headerBar
 
                 Rectangle()
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(height: 0.5)
+                    .fill(ObsidianTokens.outlineVariant(colorScheme))
+                    .frame(height: 1)
 
                 CustomScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -66,23 +67,31 @@ struct SettingsView: View {
                             feedbackContent
                         }
                     }
-                    .padding(22)
+                    .padding(24)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ObsidianTokens.surface(colorScheme))
         }
         .frame(width: size.width, height: size.height)
-        .liquidGlassSurface(cornerRadius: 14, shadowRadius: 26, shadowY: 12)
+        .background(ObsidianTokens.surface(colorScheme), in: shape)
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.28), radius: 16, y: 8)
     }
 
     private var sidebarColumn: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(store.l10n.common.settings)
-                .font(.googleSans(size: 19, weight: .bold))
+                .font(.googleSans(size: 18, weight: .semibold))
+                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
 
             ForEach(SettingsSection.allCases) { section in
                 sidebarSectionButton(section)
@@ -96,7 +105,7 @@ struct SettingsView: View {
         .padding(12)
         .frame(width: 224)
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(glassIsEnabled ? Color.primary.opacity(0.035) : Color.primary.opacity(colorScheme == .dark ? 0.03 : 0.02))
+        .background(ObsidianTokens.surfaceLow(colorScheme))
     }
 
     private var headerBar: some View {
@@ -109,10 +118,11 @@ struct SettingsView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(headerTitle)
-                    .font(.googleSans(size: 18, weight: .bold))
+                    .font(.googleSans(size: 18, weight: .semibold))
+                    .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                 Text(selectedSection.subtitle(store.l10n))
-                    .font(.googleSans(size: 11.5))
-                    .foregroundStyle(.secondary)
+                    .font(.googleSans(size: 12))
+                    .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
             }
             Spacer()
             if let onClose {
@@ -125,9 +135,10 @@ struct SettingsView: View {
                 .keyboardShortcut(.cancelAction)
             }
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 24)
         .padding(.top, 18)
-        .padding(.bottom, 12)
+        .padding(.bottom, 14)
+        .background(ObsidianTokens.surface(colorScheme))
     }
 
     // MARK: - General Tab
@@ -518,6 +529,7 @@ struct SettingsView: View {
     private func sidebarSectionButton(_ section: SettingsSection) -> some View {
         let isSelected = selectedSection == section
         let highlight = isSelected && section != .platform
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
         return Button {
             withAnimation(.easeOut(duration: 0.14)) {
                 selectedSection = section
@@ -528,22 +540,26 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 10) {
                 SolarIcon(name: section.icon, size: 15)
+                    .foregroundStyle(isSelected ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
                     .frame(width: 20)
                 Text(section.title(store.l10n))
                     .font(.googleSans(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
                     .lineLimit(1)
             }
-            .foregroundStyle(isSelected ? accent : Color.primary.opacity(0.78))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background {
                 if highlight {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(accent.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                    shape
+                        .fill(ObsidianTokens.surfaceContainer(colorScheme))
+                        .overlay {
+                            shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                        }
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
     }

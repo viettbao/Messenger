@@ -6,6 +6,7 @@ struct ZaloConnectView: View {
     var onConnected: (() -> Void)? = nil
     @Environment(\.connectLanguage) private var connectLanguage
     @Environment(\.connectFormUsesSharedBackground) private var sharedBackground
+    @Environment(\.colorScheme) private var colorScheme
     @State private var loginTask: Task<Void, Never>?
     @State private var error: String?
     @State private var passwordMode = false
@@ -36,48 +37,171 @@ struct ZaloConnectView: View {
     }
 
     private var loginFormContent: some View {
-        VStack(spacing: 22) {
-            ProviderMark(provider: .zalo, size: 88)
-            Text(tr("Chào mừng đến Zalo", "Welcome to Zalo"))
-                .font(.googleSans(size: 23, weight: .bold))
+        VStack(spacing: 18) {
+            VStack(spacing: 6) {
+                Text(tr("Chào mừng đến Zalo", "Welcome to Zalo"))
+                    .font(.googleSans(size: 22, weight: .semibold))
+                    .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+                Text(tr(
+                    "Đồng bộ tin nhắn cá nhân và nhóm Zalo vào hộp thư hợp nhất.",
+                    "Sync your personal and group Zalo chats into your unified inbox."
+                ))
+                .font(.googleSans(size: 13))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                .multilineTextAlignment(.center)
+            }
+
+            // Segmented QR / Phone Mode Tabs (matching Stitch Screen 3)
+            if loginTask == nil {
+                HStack(spacing: 4) {
+                    zaloModeTab(title: tr("Quét mã QR", "Scan QR"), isSelected: !passwordMode) {
+                        passwordMode = false
+                        password = ""
+                        error = nil
+                    }
+                    zaloModeTab(title: tr("Số điện thoại", "Phone number"), isSelected: passwordMode) {
+                        passwordMode = true
+                        error = nil
+                    }
+                }
+                .padding(4)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+            }
+
             if let data = Data(base64Encoded: store.qrImage), let image = NSImage(data: data) {
-                Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
-                    .frame(width: 220, height: 220)
-                    .accessibilityLabel("Zalo QR code")
-                Text(store.qrStatus == "confirm"
-                     ? tr("Xác nhận trên điện thoại", "Confirm on your phone")
-                     : tr("Quét mã bằng ứng dụng Zalo", "Scan with the Zalo app"))
-                    .font(.caption).foregroundStyle(.secondary)
+                // QR Card with Obsidian Viewfinder Brackets
+                ZStack {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+                        .fill(Color.white)
+                    Image(nsImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(14)
+                        .accessibilityLabel("Zalo QR code")
+                }
+                .frame(width: 212, height: 212)
+                .overlay {
+                    ObsidianViewfinderBrackets(
+                        color: ObsidianTokens.primaryAccent(colorScheme),
+                        length: 14,
+                        thickness: 2,
+                        radius: ObsidianTokens.Radius.lg
+                    )
+                    .padding(-5)
+                    .allowsHitTesting(false)
+                }
+                .padding(.vertical, 4)
+
+                // Monospace status pill
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(store.qrStatus == "confirm" ? ObsidianTokens.success : ObsidianTokens.warning)
+                        .frame(width: 7, height: 7)
+                    Text(store.qrStatus == "confirm"
+                         ? tr("Xác nhận đăng nhập trên điện thoại", "Confirm login on your phone")
+                         : tr("Đang chờ quét mã QR", "Waiting for QR scan"))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(ObsidianTokens.surfaceContainer(colorScheme), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+            } else if !passwordMode {
+                // Numbered 3-Step Guide Card
+                VStack(alignment: .leading, spacing: 10) {
+                    zaloStepRow(number: "1", text: tr("Mở ứng dụng Zalo trên điện thoại", "Open the Zalo app on your phone"))
+                    zaloStepRow(number: "2", text: tr("Chọn biểu tượng quét mã QR ở góc trên bên phải", "Tap the QR scanner icon in the top-right corner"))
+                    zaloStepRow(number: "3", text: tr("Xác nhận đăng nhập trên điện thoại để hoàn tất", "Confirm login on your phone to finish"))
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
             }
+
             if passwordMode && loginTask == nil {
-                TextField(tr("Số điện thoại", "Phone number"), text: $phone)
-                    .textFieldStyle(LiquidGlassTextFieldStyle())
-                SecureField(tr("Mật khẩu", "Password"), text: $password)
-                    .textFieldStyle(LiquidGlassTextFieldStyle())
-                TextField(tr("Mã quốc gia ISO", "Country ISO code"), text: $country)
-                    .textFieldStyle(LiquidGlassTextFieldStyle())
+                VStack(spacing: 10) {
+                    TextField(tr("Số điện thoại", "Phone number"), text: $phone)
+                        .textFieldStyle(LiquidGlassTextFieldStyle())
+                    SecureField(tr("Mật khẩu", "Password"), text: $password)
+                        .textFieldStyle(LiquidGlassTextFieldStyle())
+                    TextField(tr("Mã quốc gia ISO", "Country ISO code"), text: $country)
+                        .textFieldStyle(LiquidGlassTextFieldStyle())
+                }
             }
+
             Button {
                 if loginTask != nil { cancel() }
                 else if passwordMode { signInWithPassword() }
                 else { signIn() }
             } label: {
-                HStack {
+                HStack(spacing: 8) {
                     if loginTask != nil && store.qrImage.isEmpty { ProgressView().controlSize(.small) }
                     Text(loginTask != nil ? tr("Hủy", "Cancel") :
-                         passwordMode ? tr("Đăng nhập", "Sign in") : tr("Đăng nhập bằng QR", "Sign in with QR"))
-                }.frame(maxWidth: .infinity)
-            }.buttonStyle(ConnectButtonStyle(tint: Self.tint, isSecondary: loginTask != nil))
-            .disabled(passwordMode && loginTask == nil && (phone.isEmpty || password.isEmpty || country.count != 2))
-            if loginTask == nil {
-                Button(passwordMode ? tr("Dùng mã QR", "Use QR code") : tr("Dùng số điện thoại và mật khẩu", "Use phone and password")) {
-                    passwordMode.toggle()
-                    password = ""
-                    error = nil
-                }.buttonStyle(.plain).foregroundStyle(Self.tint)
+                         passwordMode ? tr("Đăng nhập", "Sign in") : tr("Tạo mã QR đăng nhập", "Generate QR code"))
+                }
             }
-            if let error { Text(error).font(.caption).foregroundStyle(.red) }
-        }.frame(width: 440).padding(24)
+            .buttonStyle(ObsidianPrimaryButtonStyle(height: 38, fillsWidth: true))
+            .disabled(passwordMode && loginTask == nil && (phone.isEmpty || password.isEmpty || country.count != 2))
+
+            if let error {
+                Text(error)
+                    .font(.googleSans(size: 12))
+                    .foregroundStyle(ObsidianTokens.error)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(width: 440)
+        .padding(24)
+    }
+
+    private func zaloModeTab(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.googleSans(size: 12.5, weight: .medium))
+                .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .background(
+                    isSelected ? ObsidianTokens.surfaceHigh(colorScheme) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func zaloStepRow(number: String, text: String) -> some View {
+        HStack(spacing: 10) {
+            Text(number)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
+                .frame(width: 22, height: 22)
+                .background(ObsidianTokens.surfaceHigh(colorScheme), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+            Text(text)
+                .font(.googleSans(size: 12.5))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+        }
     }
 
     private var postLoginImportContent: some View {

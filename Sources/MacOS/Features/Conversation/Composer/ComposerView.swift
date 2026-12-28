@@ -316,8 +316,15 @@ struct ComposerView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .liquidGlassSurface(cornerRadius: 14, shadowRadius: 8, shadowY: 3)
-                .padding(.horizontal, 10)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
+                .padding(.horizontal, 14)
             }
 
             // Web-Matched Liquid Glass Composer Bar
@@ -326,7 +333,7 @@ struct ComposerView: View {
                     if store.activeProviderID == .zalo, let api = store.zaloSession?.api {
                         Button { showZaloQuickMessages.toggle() } label: {
                             SolarIcon(name: .chatRoundDots, size: 18)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.chat.quickMessages)
@@ -352,7 +359,7 @@ struct ComposerView: View {
                             pickAndSendFile()
                         } label: {
                             SolarIcon(name: .addCircle, size: 19)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.attachFile)
@@ -363,7 +370,7 @@ struct ComposerView: View {
                             pickAndSendFile()
                         } label: {
                             SolarIcon(name: .gallery, size: 17)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.sendPhoto)
@@ -375,7 +382,7 @@ struct ComposerView: View {
                     if store.activeProviderID == .zalo, let zalo = store.zaloSession, let api = zalo.api {
                         Button { showZaloContacts.toggle() } label: {
                             SolarIcon(name: .userID, size: 18)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.chat.sendZaloCard)
@@ -397,7 +404,7 @@ struct ComposerView: View {
                             }
                         } label: {
                             SolarIcon(name: .sticker, size: 19)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.sendSticker)
@@ -619,7 +626,7 @@ struct ComposerView: View {
                         isEmojiPickerPresented.toggle()
                     } label: {
                         SolarIcon(name: .smileCircle, size: 19)
-                            .foregroundStyle(accent)
+                            .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                             .frame(width: composerRowHeight, height: composerRowHeight)
                             .contentShape(Rectangle())
                     }
@@ -631,11 +638,15 @@ struct ComposerView: View {
                         emojiPicker
                     }
                 }
-                .liquidGlassInputContainer(cornerRadius: 18, accent: accent)
-                .background {
-                    if let color = theme?.color(theme?.input) {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous).fill(color)
-                    }
+                .padding(.leading, 8)
+                .background(
+                    theme?.color(theme?.input) ?? ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                        .allowsHitTesting(false)
                 }
                 .overlay(alignment: .topLeading) {
                     if !mentionCandidates.isEmpty {
@@ -681,21 +692,28 @@ struct ComposerView: View {
                     Button {
                         submitCurrentDraft()
                     } label: {
-                        SolarIcon(name: .send, size: 21)
-                            .foregroundStyle(accent)
+                        SolarIcon(name: .send, size: 16)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ObsidianPrimaryIconButtonStyle(size: 34, cornerRadius: ObsidianTokens.Radius.regular))
                     .disabled(store.isSendingPastedImages || visibleZaloFiles.contains(where: { $0.uncertain }) || (!visiblePastedImages.isEmpty &&
                         (!store.hasSendablePastedImages || store.isSendingFile || store.isSendingPickerMedia)))
                     .help(store.l10n.sendShortcut)
                     .accessibilityLabel(store.l10n.sendShortcut)
-                    .frame(width: composerRowHeight, height: composerRowHeight)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
             .background {
-                if let color = theme?.color(theme?.composer) { color }
+                if let color = theme?.color(theme?.composer) {
+                    color
+                } else {
+                    ObsidianTokens.surfaceLow(colorScheme)
+                }
+            }
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(ObsidianTokens.outlineVariant(colorScheme))
+                    .frame(height: 1)
             }
         }
         .task(id: zaloSuggestionQuery) {

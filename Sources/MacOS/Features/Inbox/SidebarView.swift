@@ -48,7 +48,7 @@ struct SidebarView: View {
                 HStack(alignment: .center, spacing: 8) {
                     InboxFolderTitle(store: store)
                     Spacer()
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         InboxSyncButton(
                             state: store.recoveryState,
                             l10n: store.l10n,
@@ -60,26 +60,16 @@ struct SidebarView: View {
                             store.openNewChat()
                         } label: {
                             SolarIcon(name: .penNewSquare, size: 15)
-                                .foregroundStyle(.primary.opacity(0.85))
-                                .frame(width: 34, height: 34)
-                                .nativeGlass(in: Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ObsidianPrimaryIconButtonStyle(size: 32, cornerRadius: ObsidianTokens.Radius.regular))
                         .help(store.l10n.newChat)
                         .accessibilityLabel(store.l10n.newChat)
 
                         if hasSelectedChat, let onCollapseChatList {
-                            Button(action: onCollapseChatList) {
-                                Image(systemName: "sidebar.left")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(.primary.opacity(0.85))
-                                    .frame(width: 34, height: 34)
-                                    .nativeGlass(in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .help(store.l10n.inbox.hideChatList)
-                            .accessibilityLabel(store.l10n.inbox.hideChatList)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            InboxCollapseButton(action: onCollapseChatList)
+                                .help(store.l10n.inbox.hideChatList)
+                                .accessibilityLabel(store.l10n.inbox.hideChatList)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                     .animation(.easeInOut(duration: 0.22), value: hasSelectedChat)
@@ -118,13 +108,14 @@ struct SidebarView: View {
                     }
                     .buttonStyle(.borderless)
                 } else {
-                HStack(spacing: 3) {
-                    SolarIcon(name: .magnifier, size: 13)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    SolarIcon(name: .magnifier, size: 15)
+                        .foregroundStyle(ObsidianTokens.outline(colorScheme))
 
                     TextField(store.l10n.chat.searchConversations, text: $store.searchQuery)
                         .textFieldStyle(.plain)
-                        .font(.googleSans(size: 12))
+                        .font(.googleSans(size: 13))
+                        .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                         .focused($isSearchFocused)
                         .onChange(of: store.searchQuery) { _, newValue in
                             searchDebounceTask?.cancel()
@@ -160,8 +151,8 @@ struct SidebarView: View {
                             store.remoteSearchResults = []
                             store.triggerRemoteSearch()
                         } label: {
-                            SolarIcon(name: .closeCircle, size: 13)
-                                .foregroundStyle(.secondary)
+                            SolarIcon(name: .closeCircle, size: 14)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(store.l10n.close)
@@ -170,20 +161,38 @@ struct SidebarView: View {
                             store.showQuickSwitcher = true
                         } label: {
                             Text("⌘K")
-                                .font(.googleSans(size: 10.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(
+                                    ObsidianTokens.surfaceHigh(colorScheme),
+                                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                                }
                         }
                         .buttonStyle(.plain)
                         .help(store.l10n.inbox.quickSwitcherHelp)
                     }
                 }
-                .padding(.horizontal, 11)
-                .liquidGlassSingleLineInput(cornerRadius: 14, isFocused: isSearchFocused, accent: accent)
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(
+                    ObsidianTokens.surfaceContainer(colorScheme),
+                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                        .strokeBorder(
+                            isSearchFocused ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.outlineVariant(colorScheme),
+                            lineWidth: 1
+                        )
+                }
 
-                // All / Unread Liquid Glass pills
+                // Segmented Filter Tabs matching UnifiedInboxView
                 if store.activeProviderID == .whatsapp, let wa = store.session as? WhatsAppStore {
                     if let sync = wa.historySync, sync.isActive {
                         WhatsAppHistorySyncCard(
@@ -194,29 +203,50 @@ struct SidebarView: View {
                     }
                     WhatsAppInboxFilterStrip(store: wa)
                 } else if !isZaloContactsMode {
-                    HStack(spacing: 7) {
-                        filterPill(title: store.l10n.filterAll, isSelected: !store.showUnreadOnly) {
-                            store.setUnreadFilter(false)
+                    HStack(spacing: 6) {
+                        let unreadTitle = store.l10n.filterUnread(0)
+                            .replacingOccurrences(of: " (0)", with: "")
+                            .replacingOccurrences(of: " 0", with: "")
+                        HStack(spacing: 2) {
+                            sidebarTabButton(title: store.l10n.filterAll, badgeCount: nil, isSelected: !store.showUnreadOnly) {
+                                store.setUnreadFilter(false)
+                            }
+                            sidebarTabButton(title: unreadTitle, badgeCount: store.unreadTotalCount, isSelected: store.showUnreadOnly) {
+                                store.setUnreadFilter(true)
+                            }
                         }
-                        filterPill(
-                            title: store.l10n.filterUnread(store.unreadTotalCount),
-                            isSelected: store.showUnreadOnly
-                        ) {
-                            store.setUnreadFilter(true)
+                        .padding(3)
+                        .background(
+                            ObsidianTokens.surfaceContainer(colorScheme),
+                            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                         }
-                        Spacer()
+
                         if store.activeProviderID == .zalo, let zalo = store.zaloSession {
                             ZaloCategoryFilterButton(store: zalo, accounts: store.zaloAdapter?.connectedAccountOptions ?? [],
                                                      accountSelection: $store.zaloInboxAccountIDs)
-                                .layoutPriority(1)
+                                .padding(.horizontal, 8)
+                                .frame(height: 34)
+                                .background(
+                                    ObsidianTokens.surfaceContainer(colorScheme),
+                                    in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+                                        .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                                }
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
 
             Rectangle()
                 .fill(Color.primary.opacity(0.08))
@@ -555,6 +585,38 @@ struct SidebarView: View {
     private func filterPill(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         InboxFilterPill(title: title, isSelected: isSelected, accent: accent, action: action)
     }
+
+    private func sidebarTabButton(
+        title: String,
+        badgeCount: Int?,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.googleSans(size: 12, weight: .medium))
+                    .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                if let badgeCount, badgeCount > 0 {
+                    Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(ObsidianTokens.onPrimaryContainer)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(ObsidianTokens.primaryContainer, in: Capsule())
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 26)
+            .background(
+                isSelected ? ObsidianTokens.surfaceHigh(colorScheme) : Color.clear,
+                in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 private struct SidebarThreadCell: View {
@@ -705,9 +767,12 @@ struct ThreadRowView: View, @MainActor Equatable {
             }
             .providerBadgeCutout(
                 provider: provider,
-                markSize: avatarSize * 0.576,
-                offset: CGSize(width: -avatarSize * 0.30, height: -avatarSize * 0.30),
-                gap: 1
+                markSize: avatarSize * InboxAvatarBadgeLayout.platformScale,
+                offset: CGSize(
+                    width: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor,
+                    height: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor
+                ),
+                gap: 1.5
             )
 
             VStack(alignment: .leading, spacing: 3) {

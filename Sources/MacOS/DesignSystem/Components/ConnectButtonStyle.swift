@@ -6,40 +6,25 @@ struct ConnectButtonStyle: ButtonStyle {
     var isSecondary = false
     var solidSecondaryFill = Color(nsColor: .controlBackgroundColor)
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.liquidGlassEnabled) private var liquidGlassEnabled
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
         configuration.label
-            .font(.googleSans(size: ConnectFormMetrics.fontSize, weight: .semibold))
-            .frame(height: ConnectFormMetrics.controlHeight)
-            .foregroundStyle(isSecondary ? Color.primary : Color.white)
+            .font(.googleSans(size: 13, weight: .semibold))
+            .frame(height: 38)
+            .foregroundStyle(isSecondary ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onPrimaryContainer)
             .padding(.horizontal, 18)
             .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .background {
-                if isSecondary {
-                    if liquidGlassEnabled && !reduceTransparency {
-                        Color.clear.modifier(NativeGlass(shape: Capsule()))
-                    } else {
-                        Capsule().fill(solidSecondaryFill)
-                    }
-                } else {
-                    Capsule().fill(tint)
-                }
-            }
+            .background(
+                isSecondary ? ObsidianTokens.surfaceContainer(colorScheme) : ObsidianTokens.primaryContainer,
+                in: shape
+            )
             .overlay {
-                if liquidGlassEnabled && !reduceTransparency {
-                    Capsule()
-                        .strokeBorder(
-                            isSecondary
-                                ? Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.10)
-                                : Color.white.opacity(0.24),
-                            lineWidth: 0.75
-                        )
+                if isSecondary {
+                    shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                 }
             }
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            .animation(ObsidianTokens.Motion.stateChange, value: configuration.isPressed)
     }
 }

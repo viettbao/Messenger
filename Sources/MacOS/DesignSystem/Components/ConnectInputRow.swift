@@ -1,9 +1,9 @@
 import SwiftUI
 
 enum ConnectFormMetrics {
-    static let controlHeight: CGFloat = 44
-    static let fontSize: CGFloat = 14
-    static let cornerRadius = controlHeight / 2
+    static let controlHeight: CGFloat = 38
+    static let fontSize: CGFloat = 13
+    static let cornerRadius: CGFloat = ObsidianTokens.Radius.regular
 }
 
 struct ConnectInputRow<Content: View>: View {
@@ -11,43 +11,48 @@ struct ConnectInputRow<Content: View>: View {
     let accent: Color
     let isFocused: Bool
     @ViewBuilder var content: () -> Content
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 9) {
-            SolarIcon(name: icon, size: 13)
-                .foregroundStyle(.secondary)
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
+        return HStack(spacing: 9) {
+            SolarIcon(name: icon, size: 14)
+                .foregroundStyle(ObsidianTokens.outline(colorScheme))
                 .frame(width: 18)
             content()
                 .textFieldStyle(.plain)
                 .font(.googleSans(size: ConnectFormMetrics.fontSize))
+                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
         }
         .padding(.horizontal, 12)
         .frame(height: ConnectFormMetrics.controlHeight)
-        .liquidGlassInputContainer(cornerRadius: ConnectFormMetrics.cornerRadius, cornerStyle: .circular, isFocused: isFocused, accent: accent)
+        .background(ObsidianTokens.surfaceContainer(colorScheme), in: shape)
+        .overlay {
+            shape.strokeBorder(
+                isFocused ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.outlineVariant(colorScheme),
+                lineWidth: 1
+            )
+        }
     }
 }
 
 struct ConnectHelpPanel: View {
     let lines: [String]
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.liquidGlassEnabled) private var liquidGlassEnabled
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: 6) {
             ForEach(lines, id: \.self) { line in Text(line) }
         }
-        .font(.googleSans(size: 11.5, weight: .regular))
-        .foregroundStyle(.secondary)
+        .font(.googleSans(size: 12, weight: .regular))
+        .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 11)
-        .nativeGlass(13)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(ObsidianTokens.surfaceContainer(colorScheme), in: shape)
         .overlay {
-            if liquidGlassEnabled && !reduceTransparency {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.75)
-            }
+            shape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
         }
     }
 }

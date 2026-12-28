@@ -61,6 +61,7 @@ final class FastTextMessageCellView: NSTableCellView {
     private let avatarView = NSImageView()
     private let bubbleContainer = FlippedBubbleView()
     private let bubbleMaskLayer = CAShapeLayer()
+    private let bubbleBorderLayer = CAShapeLayer()
     private let bubbleGradientLayer = CAGradientLayer()
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private let timeLabel = NSTextField(labelWithString: "")
@@ -107,6 +108,10 @@ final class FastTextMessageCellView: NSTableCellView {
         bubbleGradientLayer.startPoint = CGPoint(x: 0.5, y: 0)
         bubbleGradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
         bubbleContainer.layer?.addSublayer(bubbleGradientLayer)
+        bubbleBorderLayer.fillColor = NSColor.clear.cgColor
+        bubbleBorderLayer.lineWidth = 1
+        bubbleBorderLayer.isHidden = true
+        bubbleContainer.layer?.addSublayer(bubbleBorderLayer)
         bubbleContainer.layer?.mask = bubbleMaskLayer
         addSubview(bubbleContainer)
 
@@ -234,17 +239,16 @@ final class FastTextMessageCellView: NSTableCellView {
                 bubbleContainer.layer?.backgroundColor = NSColor.clear.cgColor
             } else {
                 bubbleGradientLayer.isHidden = true
-                bubbleContainer.layer?.backgroundColor = NSColor(config.accentColor).cgColor
+                bubbleContainer.layer?.backgroundColor = ObsidianTokens.nsPrimaryContainer.cgColor
             }
         } else {
-            textColor = config.themeIncomingText.map { NSColor($0) } ?? NSColor.labelColor
+            textColor = config.themeIncomingText.map { NSColor($0) } ?? ObsidianTokens.nsOnSurface(isDark)
             messageLabel.textColor = textColor
             bubbleGradientLayer.isHidden = true
             if let incoming = config.themeIncoming {
                 bubbleContainer.layer?.backgroundColor = NSColor(incoming).cgColor
             } else {
-                let white: CGFloat = isDark ? 0.30 : 0.91
-                bubbleContainer.layer?.backgroundColor = NSColor(srgbRed: white, green: white, blue: white, alpha: 1).cgColor
+                bubbleContainer.layer?.backgroundColor = ObsidianTokens.nsSurfaceLow(isDark).cgColor
             }
         }
 
@@ -272,12 +276,18 @@ final class FastTextMessageCellView: NSTableCellView {
             searchQuery: config.zaloSearchQuery
         )
         bubbleContainer.alphaValue = message.isOptimistic ? 0.7 : 1.0
+        bubbleContainer.layer?.borderWidth = 0
+        bubbleContainer.layer?.borderColor = nil
         if isHighlighted {
-            bubbleContainer.layer?.borderWidth = 2
-            bubbleContainer.layer?.borderColor = NSColor(config.accentColor).cgColor
+            bubbleBorderLayer.isHidden = false
+            bubbleBorderLayer.lineWidth = 2
+            bubbleBorderLayer.strokeColor = ObsidianTokens.nsPrimary.cgColor
+        } else if !message.isOutgoing && config.themeIncoming == nil {
+            bubbleBorderLayer.isHidden = false
+            bubbleBorderLayer.lineWidth = 1
+            bubbleBorderLayer.strokeColor = ObsidianTokens.nsOutlineVariant(isDark).cgColor
         } else {
-            bubbleContainer.layer?.borderWidth = 0
-            bubbleContainer.layer?.borderColor = nil
+            bubbleBorderLayer.isHidden = true
         }
 
         if !message.reactions.isEmpty {
@@ -520,13 +530,25 @@ final class FastTextMessageCellView: NSTableCellView {
         bubbleGradientLayer.frame = bubbleContainer.bounds
         bubbleMaskLayer.frame = bubbleContainer.bounds
         bubbleMaskLayer.fillRule = cutoutRect != nil ? .evenOdd : .nonZero
+        let fullRadius = max(config.cornerRadius, 18)
         bubbleMaskLayer.path = makeBubblePath(
             bounds: bubbleContainer.bounds,
             isOutgoing: message.isOutgoing,
             position: grouping.position,
-            fullRadius: max(config.cornerRadius, 18),
+            fullRadius: fullRadius,
             cutoutRect: cutoutRect
         )
+        bubbleBorderLayer.frame = bubbleContainer.bounds
+        if !bubbleBorderLayer.isHidden {
+            let inset = bubbleBorderLayer.lineWidth * 0.5
+            bubbleBorderLayer.path = makeBubblePath(
+                bounds: bubbleContainer.bounds.insetBy(dx: inset, dy: inset),
+                isOutgoing: message.isOutgoing,
+                position: grouping.position,
+                fullRadius: max(1, fullRadius - inset),
+                cutoutRect: nil
+            )
+        }
         CATransaction.commit()
 
         if !statusLabel.isHidden {

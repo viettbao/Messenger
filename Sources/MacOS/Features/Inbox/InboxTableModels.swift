@@ -31,7 +31,9 @@ struct InboxCategoryBadge: Equatable {
 }
 
 enum InboxAvatarBadgeLayout {
-    static let platformScale: CGFloat = 0.576
+    /// Bottom-right circular provider badge (~16pt on 40pt avatar), matching Stitch Screen 1.
+    static let platformScale: CGFloat = 0.40
+    static let platformOffsetFactor: CGFloat = 0.36
     static let accountScale = platformScale * 1.2
 
     static func accountCenterY(showsProvider: Bool) -> CGFloat { showsProvider ? 0.80 : 0.74 }
@@ -270,7 +272,8 @@ enum ProviderBadgeImageCache {
                                 y: avatarSize * (InboxAvatarBadgeLayout.accountCenterY(showsProvider: showsProvider) - 0.5))
                     if showsProvider {
                         Circle().frame(width: providerSize, height: providerSize)
-                            .offset(x: -avatarSize * 0.30, y: -avatarSize * 0.30)
+                            .offset(x: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor,
+                                    y: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor)
                     }
                 }.blendMode(.destinationOut)
             }
@@ -309,9 +312,12 @@ enum ProviderBadgeImageCache {
         if let existing = maskCache.object(forKey: key) {
             return existing
         }
-        let markSize = avatarSize * 0.576
+        let markSize = avatarSize * InboxAvatarBadgeLayout.platformScale
         let cutoutSize = markSize + gap * 2
-        let offset = CGSize(width: -avatarSize * 0.30, height: -avatarSize * 0.30)
+        let offset = CGSize(
+            width: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor,
+            height: avatarSize * InboxAvatarBadgeLayout.platformOffsetFactor
+        )
         let maskView = Rectangle()
             .fill(Color.black)
             .frame(width: avatarSize, height: avatarSize)

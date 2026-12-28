@@ -14,8 +14,8 @@ struct PlatformSwitchMotion<Selection: Equatable & Sendable>: ViewModifier {
                 view.offset(x: offset)
             } keyframes: { _ in
                 KeyframeTrack(\.self) {
-                    MoveKeyframe(forward ? CGFloat(10) : -10)
-                    CubicKeyframe(0, duration: 0.24)
+                    MoveKeyframe(forward ? CGFloat(8) : -8)
+                    CubicKeyframe(0, duration: 0.16)
                 }
             }
         }

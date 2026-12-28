@@ -278,12 +278,17 @@ extension MessageBubbleView {
     }
 
     var incomingBubbleColor: Color {
-        themeIncoming ?? Color(.sRGB, white: colorScheme == .dark ? 0.30 : 0.91, opacity: 1)
+        themeIncoming ?? ObsidianTokens.surfaceLow(colorScheme)
     }
 
     var textBubble: some View {
-        let resolvedTextColor = message.isOutgoing ? (themeOutgoingText ?? .white) : (themeIncomingText ?? .primary)
-        let resolvedLinkColor = message.isOutgoing ? (themeOutgoingText ?? .white) : (themeIncomingText ?? accentColor)
+        let hasCustomIncomingTheme = themeIncoming != nil
+        let resolvedTextColor = message.isOutgoing
+            ? (themeOutgoingText ?? .white)
+            : (themeIncomingText ?? ObsidianTokens.onSurface(colorScheme))
+        let resolvedLinkColor = message.isOutgoing
+            ? (themeOutgoingText ?? .white)
+            : (themeIncomingText ?? ObsidianTokens.primaryAccent(colorScheme))
         return VStack(alignment: .leading, spacing: 3) {
             MetaEmojiText.makeSwiftUIText(
                 text: message.text,
@@ -305,8 +310,8 @@ extension MessageBubbleView {
                 let shortTime = FastTextMessageCellView.shortTimeText(for: message)
                 if !shortTime.isEmpty {
                     Text(shortTime)
-                        .font(.googleSans(size: 11))
-                        .foregroundStyle(message.isOutgoing ? Color.white.opacity(0.72) : Color.secondary)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(message.isOutgoing ? Color.white.opacity(0.75) : ObsidianTokens.outline(colorScheme))
                 }
             }
         }
@@ -321,8 +326,15 @@ extension MessageBubbleView {
             .background {
                 if message.isOutgoing && themeGradient.count >= 2 {
                     bubbleShape.fill(LinearGradient(colors: themeGradient, startPoint: .leading, endPoint: .trailing))
+                } else if message.isOutgoing {
+                    bubbleShape.fill(ObsidianTokens.primaryContainer)
                 } else {
-                    bubbleShape.fill(message.isOutgoing ? accentColor : incomingBubbleColor)
+                    bubbleShape.fill(incomingBubbleColor)
+                }
+            }
+            .overlay {
+                if !message.isOutgoing && !hasCustomIncomingTheme {
+                    bubbleShape.strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
                 }
             }
     }

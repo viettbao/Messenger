@@ -6,6 +6,7 @@ struct ProviderConnectCarousel: View {
     @Binding var movingForward: Bool
     var available: [MessagingProviderID]? = nil
     var modal = false
+    var showsArrows = true
     var onConnected: (() -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,7 +34,7 @@ struct ProviderConnectCarousel: View {
         }
         .clipped()
         .overlay {
-            if providers.count > 1 || (modal && !providers.isEmpty) {
+            if showsArrows && (providers.count > 1 || (modal && !providers.isEmpty)) {
                 HStack {
                     arrow("chevron.left", label: "Previous platform") { move(-1) }
                         .disabled(providers.count < 2)
@@ -83,13 +84,18 @@ struct ProviderConnectCarousel: View {
         .frame(maxWidth: .infinity)
         .animation(reduceMotion ? nil : .timingCurve(0.22, 0.75, 0.25, 1, duration: 0.26), value: selected)
     }
+    @Environment(\.colorScheme) private var colorScheme
+
     private func arrow(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 25, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 52, height: 52)
-                .nativeGlass(in: Circle())
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                .frame(width: 44, height: 44)
+                .background(ObsidianTokens.surfaceContainer(colorScheme), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

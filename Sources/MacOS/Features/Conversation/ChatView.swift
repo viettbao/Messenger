@@ -242,11 +242,28 @@ struct ChatView: View {
                 ConversationAvatarView(urlString: avatar, title: title, members: store.activeThread?.avatarMembers, size: 34, memberCount: store.activeThread?.memberCount)
             }
 
-            VStack(alignment: .leading, spacing: 1.5) {
-                Text(title)
-                    .font(.googleSans(size: 14.5, weight: .semibold))
-                    .foregroundStyle(theme?.color(theme?.title) ?? .primary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.googleSans(size: 14.5, weight: .semibold))
+                        .foregroundStyle(theme?.color(theme?.title) ?? ObsidianTokens.onSurface(colorScheme))
+                        .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(ObsidianTokens.primaryAccent(colorScheme))
+                            .frame(width: 5, height: 5)
+                        Text(store.activeProviderID.title)
+                            .font(.googleSans(size: 10.5, weight: .medium))
+                            .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(ObsidianTokens.surfaceContainer(colorScheme), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                    }
+                }
 
                 if store.isOtherTyping {
                     let isGroup = matchedHeader?.isGroup ?? store.activeThreadIsGroup
@@ -263,34 +280,40 @@ struct ChatView: View {
                         isVietnamese: store.l10n.isVietnamese,
                         defaultLabel: store.l10n.typingIndicator
                     ))
-                        .font(.googleSans(size: 11, weight: .semibold))
-                        .foregroundStyle(accent)
+                        .font(.googleSans(size: 11.5, weight: .medium))
+                        .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
                         .lineLimit(1)
                 } else if let subtitle = matchedHeader?.subtitle,
                           !subtitle.isEmpty,
                           subtitle != "End-to-end encrypted" {
                     Text(subtitle)
-                        .font(.googleSans(size: 11))
-                        .foregroundStyle(theme?.color(theme?.subtitle) ?? .secondary)
+                        .font(.googleSans(size: 11.5))
+                        .foregroundStyle(theme?.color(theme?.subtitle) ?? ObsidianTokens.onSurfaceVariant(colorScheme))
                 }
             }
             }
 
             Spacer()
 
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
+                ChatHeaderIconButton(icon: .magnifier, tint: ObsidianTokens.onSurfaceVariant(colorScheme),
+                                     label: store.l10n.search) {
+                    store.openInThreadSearch()
+                }
                 if store.activeProviderID == .messenger || store.activeProviderID == .instagram {
                     callButton(.audio)
                     callButton(.video)
                 } else if store.activeProviderID == .zalo, let id = store.selectedThreadID, id.hasPrefix("u-") || id.hasPrefix("g-") {
-                    ChatHeaderIconButton(icon: .phone, tint: accent, label: "Gọi thoại Zalo") {
+                    ChatHeaderIconButton(icon: .phone, tint: ObsidianTokens.onSurfaceVariant(colorScheme), label: "Gọi thoại Zalo") {
                         store.zaloSession?.zaloCalls.dial(threadID: id, title: store.activeThread?.title ?? "Zalo", avatar: store.activeThread?.avatarURL ?? "")
                     }
-                    ChatHeaderIconButton(icon: .videoCamera, tint: accent, label: "Gọi video Zalo") {
+                    ChatHeaderIconButton(icon: .videoCamera, tint: ObsidianTokens.onSurfaceVariant(colorScheme), label: "Gọi video Zalo") {
                         store.zaloSession?.zaloCalls.dial(threadID: id, title: store.activeThread?.title ?? "Zalo", avatar: store.activeThread?.avatarURL ?? "", video: true)
                     }
                 }
-                ChatHeaderIconButton(icon: .infoCircle, tint: store.showThreadInfo ? .primary : accent,
+                ChatHeaderIconButton(icon: .infoCircle,
+                                     tint: store.showThreadInfo ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme),
+                                     isActive: store.showThreadInfo,
                                      label: store.l10n.threadInfoHelp) {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         store.showThreadInfo.toggle()
@@ -301,12 +324,22 @@ struct ChatView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background {
-            if let color = theme?.color(theme?.header) { color }
+            if let color = theme?.color(theme?.header) {
+                color
+            } else {
+                ObsidianTokens.surfaceLow(colorScheme)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(ObsidianTokens.outlineVariant(colorScheme))
+                .frame(height: 1)
         }
     }
 
     private func callButton(_ kind: CallKind) -> some View {
-        ChatHeaderIconButton(icon: kind == .audio ? .phone : .videoCamera, tint: accent,
+        ChatHeaderIconButton(icon: kind == .audio ? .phone : .videoCamera,
+                             tint: ObsidianTokens.onSurfaceVariant(colorScheme),
                              label: kind == .audio ? "Audio call" : "Video call") {
             if let destination = store.callDestination {
                 calls.start(destination, kind: kind)
@@ -320,24 +353,15 @@ struct ChatView: View {
 private struct ChatHeaderIconButton: View {
     let icon: SolarIconName
     let tint: Color
+    var isActive: Bool = false
     let label: String
     let action: () -> Void
-    @State private var isHovered = false
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
-            SolarIcon(name: icon, size: 19.2)
-                .foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background {
-                    Circle().fill(Color.primary.opacity(isHovered && isEnabled ? (colorScheme == .dark ? 0.14 : 0.08) : 0))
-                }
-                .contentShape(Circle())
+            SolarIcon(name: icon, size: 17)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(ObsidianIconButtonStyle(size: 32, cornerRadius: ObsidianTokens.Radius.regular, isActive: isActive))
         .help(label)
         .accessibilityLabel(label)
     }

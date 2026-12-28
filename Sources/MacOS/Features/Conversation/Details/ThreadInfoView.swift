@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ThreadInfoView: View {
     @Bindable var store: WorkspaceStore
+    @Environment(\.colorScheme) private var colorScheme
     var onCustomizeEmoji: () -> Void = {}
     var onCustomizeNicknames: (ThreadParticipant?) -> Void = { _ in }
     var onOpenZaloProfile: ((String, String, ZaloAPI) -> Void)? = nil
@@ -129,20 +130,23 @@ struct ThreadInfoView: View {
         CustomScrollView {
             VStack(spacing: 22) {
                 // Top Profile Header
-                VStack(spacing: 8) {
-                    ConversationAvatarView(urlString: avatarURL, title: title, members: store.activeThread?.avatarMembers, size: 82, memberCount: store.activeThread?.memberCount)
-                        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+                VStack(spacing: 10) {
+                    ConversationAvatarView(urlString: avatarURL, title: title, members: store.activeThread?.avatarMembers, size: 78, memberCount: store.activeThread?.memberCount)
+                        .overlay {
+                            Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                        }
 
-                    VStack(spacing: 2) {
+                    VStack(spacing: 3) {
                         Text(title)
-                            .font(.googleSans(size: 18, weight: .bold))
+                            .font(.googleSans(size: 17, weight: .semibold))
+                            .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
 
                         if !subtitleText.isEmpty {
                             Text(subtitleText)
                                 .font(.googleSans(size: 12, weight: .regular))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
                         }
                     }
 
@@ -207,7 +211,10 @@ struct ThreadInfoView: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 4)
 
-                Divider().padding(.horizontal, 20)
+                Rectangle()
+                    .fill(ObsidianTokens.outlineVariant(colorScheme))
+                    .frame(height: 1)
+                    .padding(.horizontal, 16)
 
                 // Collapsible Accordion Sections
                 VStack(spacing: 2) {
@@ -225,21 +232,31 @@ struct ThreadInfoView: View {
     }
 
     private func quickActionButton(icon: SolarIconName, label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                SolarIcon(name: icon, size: 16)
-                    .foregroundStyle(selected ? accent : .primary)
-                    .frame(width: 38, height: 38)
-                    .liquidGlassPill(selected: selected, accent: accent)
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+        return Button(action: action) {
+            VStack(spacing: 6) {
+                SolarIcon(name: icon, size: 17)
+                    .foregroundStyle(selected ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
                 Text(label)
-                    .font(.googleSans(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .top)
+                    .font(.googleSans(size: 11.5, weight: .medium))
+                    .foregroundStyle(selected ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
+            .padding(.vertical, 10)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .background(
+                selected ? ObsidianTokens.surfaceHigh(colorScheme) : ObsidianTokens.surfaceContainer(colorScheme),
+                in: shape
+            )
+            .overlay {
+                shape.strokeBorder(
+                    selected ? ObsidianTokens.primaryAccent(colorScheme).opacity(0.5) : ObsidianTokens.outlineVariant(colorScheme),
+                    lineWidth: 1
+                )
+            }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
     }

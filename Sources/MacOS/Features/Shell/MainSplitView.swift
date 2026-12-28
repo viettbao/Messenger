@@ -2,14 +2,15 @@ import SwiftUI
 import AppKit
 
 struct MainSplitView: View {
-    private static let panelAnimation: Animation = .spring(response: 0.28, dampingFraction: 0.88)
-    private static let headerHeight: CGFloat = 40
+    private static let panelAnimation: Animation = ObsidianTokens.Motion.panelTransition
+    private static let headerHeight: CGFloat = ObsidianTokens.Layout.titleBarHeight
 
     @Bindable var store: WorkspaceStore
     @Binding var appearanceColorScheme: String
     @Binding var liquidGlassEnabled: Bool
-    @AppStorage("messenger.navigationRailExpanded") private var isNavRailExpanded = true
-    @State private var sidebarWidth: CGFloat = 300
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("messenger.navigationRailExpanded") private var isNavRailExpanded = false
+    @State private var sidebarWidth: CGFloat = ObsidianTokens.Layout.defaultSidebarWidth
     @State private var sidebarDragStartWidth: CGFloat?
     @State private var isResizingSidebar = false
     @State private var isWindowLiveResizing = false
@@ -123,24 +124,24 @@ struct MainSplitView: View {
                                                 movingForward: $modalMovingForward, isPresented: $showConnectModal))
             .overlay { reactionAndProfileOverlay }
             .overlay { settingsOverlay }
-            .animation(.easeInOut(duration: 0.18), value: isSettingsPresented)
+            .animation(ObsidianTokens.Motion.overlayTransition, value: isSettingsPresented)
             .toolbarBackground(.hidden, for: .windowToolbar)
-            .animation(.easeInOut(duration: 0.22), value: store.authState == .ready)
+            .animation(ObsidianTokens.Motion.panelTransition, value: store.authState == .ready)
     }
 
     private var secondaryOverlayHost: some View {
         primaryOverlayHost
             .overlay { quickSwitcherOverlay }
-            .animation(.easeInOut(duration: 0.16), value: store.showQuickSwitcher)
+            .animation(ObsidianTokens.Motion.overlayTransition, value: store.showQuickSwitcher)
             .overlay { newChatOverlay }
-            .animation(.easeInOut(duration: 0.16), value: store.showNewChatSheet)
+            .animation(ObsidianTokens.Motion.overlayTransition, value: store.showNewChatSheet)
             .onChange(of: store.showNewChatSheet) { _, isShown in
                 if !isShown {
                     store.finishNewChatSheetDismissal()
                 }
             }
             .overlay { restoreSheetOverlay }
-            .animation(.easeInOut(duration: 0.16), value: store.showRestoreSheet)
+            .animation(ObsidianTokens.Motion.overlayTransition, value: store.showRestoreSheet)
             .overlay { forwardMessageOverlay }
             .overlay { unsendConfirmOverlay }
             .overlay { AppActionMenuLayer(controller: actionMenu) }
@@ -178,8 +179,8 @@ struct MainSplitView: View {
                     showsChevron: !isUnified,
                     trailingButtonCount: hasCollapseButton ? 3 : 2
                 )
-                let targetRailWidth: CGFloat = isNavRailExpanded ? 190 : 50
-                let targetInfoWidth: CGFloat = showInfo ? 296 : 0
+                let targetRailWidth: CGFloat = 0
+                let targetInfoWidth: CGFloat = showInfo ? ObsidianTokens.Layout.threadInfoWidth : 0
                 let maxSidebarWidth = SidebarLayoutMetrics.maximumWidth(
                     availableWidth: splitGeo.size.width,
                     railWidth: targetRailWidth,
@@ -188,7 +189,8 @@ struct MainSplitView: View {
                 )
                 let effectiveSidebarWidth = min(maxSidebarWidth, max(minSidebarWidth, sidebarWidth))
                 let targetSidebarWidth: CGFloat = isChatListCollapsed ? 0 : effectiveSidebarWidth
-                let totalGaps: CGFloat = 24 + (isChatListCollapsed ? 0 : 12) + 12 + (showInfo ? 12 : 0)
+                let gap = ObsidianTokens.Layout.panelGap
+                let totalGaps: CGFloat = gap * 2 + (isChatListCollapsed ? 0 : gap) + (showInfo ? gap : 0)
                 let targetChatWidth = max(320, splitGeo.size.width - targetRailWidth - targetSidebarWidth - targetInfoWidth - totalGaps)
                 let stabilizedMaxBubbleWidth = max(220, min(((targetChatWidth - 32) * 0.52 / 4).rounded() * 4, 560))
 
@@ -214,24 +216,8 @@ struct MainSplitView: View {
         isZaloContacts: Bool,
         showInfo: Bool
     ) -> some View {
-        HStack(spacing: 0) {
-            NavigationRailView(
-                store: store,
-                isExpanded: $isNavRailExpanded,
-                onToggleExpand: {
-                    animatePanelChange {
-                        isNavRailExpanded.toggle()
-                    }
-                },
-                onOpenSettings: {
-                    isSettingsPresented = true
-                },
-                onAddProvider: { openConnectModal() }
-            )
-
-            Color.clear
-                .frame(width: isChatListCollapsed ? 0 : 12, height: 1)
-
+        let gap = ObsidianTokens.Layout.panelGap
+        return HStack(spacing: 0) {
             sidebarPanel(
                 effectiveSidebarWidth: effectiveSidebarWidth,
                 minSidebarWidth: minSidebarWidth,
@@ -239,8 +225,10 @@ struct MainSplitView: View {
                 stabilizedMaxBubbleWidth: stabilizedMaxBubbleWidth
             )
 
-            Color.clear
-                .frame(width: 12, height: 1)
+            if !isChatListCollapsed {
+                Color.clear
+                    .frame(width: gap, height: 1)
+            }
 
             detailPanel(
                 isZaloContacts: isZaloContacts,
@@ -249,12 +237,13 @@ struct MainSplitView: View {
 
             if showInfo {
                 Color.clear
-                    .frame(width: 12, height: 1)
+                    .frame(width: gap, height: 1)
 
                 threadInfoPanel
             }
         }
-        .padding([.horizontal, .bottom], 12)
+        .padding(.horizontal, gap)
+        .padding(.bottom, gap)
         .background {
             WindowLiveResizeObserver(
                 onStart: {
@@ -273,8 +262,8 @@ struct MainSplitView: View {
             .frame(width: 0, height: 0)
         }
         .animation(Self.panelAnimation, value: isNavRailExpanded)
-        .animation(.easeInOut(duration: 0.18), value: isChatListCollapsed)
-        .animation(.easeInOut(duration: 0.18), value: store.showThreadInfo)
+        .animation(Self.panelAnimation, value: isChatListCollapsed)
+        .animation(Self.panelAnimation, value: store.showThreadInfo)
         .onChange(of: store.selectedThreadID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
         .onChange(of: store.selectedConversationID) { _, _ in nicknameMember = nil; nicknameEditorThreadID = nil }
         .onChange(of: store.activeProviderID) { _, _ in emojiPickerThreadID = nil; nicknameEditorThreadID = nil }
@@ -300,7 +289,8 @@ struct MainSplitView: View {
         maxSidebarWidth: CGFloat,
         stabilizedMaxBubbleWidth: CGFloat
     ) -> some View {
-        ZStack {
+        let panelShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return ZStack {
             VStack(spacing: 0) {
                 if store.isE2EEPinChallengeActive {
                     HStack {
@@ -327,15 +317,19 @@ struct MainSplitView: View {
         }
         .frame(width: effectiveSidebarWidth)
         .platformSwitchMotion(store.route, forward: store.headerMovingForward)
-        .clipped()
-        .frostedSquircleSurface(cornerRadius: 14)
+        .background(
+            ObsidianTokens.surfaceLow(colorScheme).opacity(liquidGlassEnabled ? 0.90 : 1.0),
+            in: panelShape
+        )
+        .clipShape(panelShape)
+        .overlay {
+            panelShape
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .frame(width: isChatListCollapsed ? 0 : effectiveSidebarWidth, alignment: .leading)
         .opacity(isChatListCollapsed ? 0 : 1)
         .allowsHitTesting(!isChatListCollapsed)
-        .animation(
-            isResizingSidebar ? nil : .spring(duration: 0.24, bounce: 0.0),
-            value: effectiveSidebarWidth
-        )
         .overlay(alignment: .trailing) {
             if !isChatListCollapsed {
                 sidebarResizeHandle(
@@ -354,7 +348,8 @@ struct MainSplitView: View {
         isZaloContacts: Bool,
         stabilizedMaxBubbleWidth: CGFloat
     ) -> some View {
-        ZStack {
+        let panelShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return ZStack {
             if isZaloContacts, let zalo = store.zaloSession {
                 ZaloContactsDetailView(
                     store: zalo,
@@ -412,11 +407,21 @@ struct MainSplitView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frostedSquircleSurface(cornerRadius: 14)
+        .background(
+            ObsidianTokens.surface(colorScheme).opacity(liquidGlassEnabled ? 0.88 : 1.0),
+            in: panelShape
+        )
+        .clipShape(panelShape)
+        .overlay {
+            panelShape
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 
     private var threadInfoPanel: some View {
-        ThreadInfoView(
+        let panelShape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.lg, style: .continuous)
+        return ThreadInfoView(
             store: store,
             onCustomizeEmoji: { emojiPickerThreadID = store.selectedThreadID },
             onCustomizeNicknames: { member in
@@ -432,44 +437,64 @@ struct MainSplitView: View {
             }
         )
         .id(store.selectedConversationID)
-        .frame(width: 296)
+        .frame(width: ObsidianTokens.Layout.threadInfoWidth)
         .overlay {
             if emojiPickerThreadID != nil || nicknameEditorThreadID != nil {
                 Color.black.opacity(0.65).clipShape(RoundedRectangle(cornerRadius: 14))
             }
         }
         .allowsHitTesting(emojiPickerThreadID == nil && nicknameEditorThreadID == nil)
-        .frostedSquircleSurface(cornerRadius: 14)
+        .background(
+            ObsidianTokens.surfaceLow(colorScheme).opacity(liquidGlassEnabled ? 0.90 : 1.0),
+            in: panelShape
+        )
+        .clipShape(panelShape)
+        .overlay {
+            panelShape
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .transition(.move(edge: .trailing).combined(with: .opacity))
     }
 
+    /// Single shared Liquid Glass backdrop for the entire window — avoids 4x redundant blur passes!
     private var windowBackground: some View {
         ZStack {
-            LiquidGlassBackground()
+            if liquidGlassEnabled {
+                LiquidGlassBackground()
+                    .ignoresSafeArea()
+                    .transaction { $0.animation = nil }
+            }
+            ObsidianTokens.surfaceLowest(colorScheme)
+                .opacity(liquidGlassEnabled ? 0.84 : 1.0)
                 .ignoresSafeArea()
-                .transaction { $0.animation = nil }
-            ContinuousWindowBackground(isSolid: !liquidGlassEnabled)
-                .allowsHitTesting(false)
         }
     }
 
+    @ViewBuilder
     private var headerOverlay: some View {
-        HStack(spacing: 6) {
-            if let provider = !store.hasConnectedAccount ? loginProvider : nil {
+        if let provider = !store.hasConnectedAccount ? loginProvider : nil {
+            HStack(spacing: 6) {
                 ConnectProviderHeader(provider: provider, movingForward: loginMovingForward)
-            } else {
-                ConnectProviderHeader(
-                    route: store.route,
-                    title: store.route == .unified
-                        ? store.allInboxTitle : store.activeProviderTitle,
-                    movingForward: store.headerMovingForward
-                )
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.headerHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
+        } else {
+            WorkspaceTopBarView(
+                store: store,
+                isSettingsOpen: isSettingsPresented,
+                onOpenSettings: {
+                    isSettingsPresented.toggle()
+                },
+                onAddProvider: {
+                    openConnectModal()
+                }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(height: Self.headerHeight)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(.container, edges: .top)
-        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -535,7 +560,7 @@ struct MainSplitView: View {
     private var quickSwitcherOverlay: some View {
         if store.showQuickSwitcher {
             ZStack {
-                Color.black.opacity(0.36)
+                Color.black.opacity(0.55)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                     .onTapGesture {
@@ -543,8 +568,6 @@ struct MainSplitView: View {
                     }
 
                 QuickSwitcherView(store: store)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: .black.opacity(0.32), radius: 22, y: 10)
                     .accessibilityAddTraits(.isModal)
             }
             .transition(.opacity)
@@ -718,16 +741,111 @@ struct MainSplitView: View {
     }
 
     private var emptyDetailState: some View {
-        VStack(spacing: 30) {
-            SolarIcon(name: .chatRoundDots, size: 84)
-                .foregroundStyle(store.accentTheme.color)
-                .accessibilityHidden(true)
+        let isVietnamese = store.l10n.noThreadSelected.lowercased().contains("chưa")
+        let subtitle = isVietnamese
+            ? "Chọn một cuộc trò chuyện ở cột bên trái hoặc nhấn phím tắt để tìm nhanh tin nhắn."
+            : "Pick a conversation on the left or press the shortcut to quickly jump to a chat."
+        let searchLabel = isVietnamese ? "Tìm kiếm (⌘K)" : "Search (⌘K)"
+        let newMessageLabel = isVietnamese ? "Tin nhắn mới" : "New message"
+        let quickFindLabel = isVietnamese ? "Tìm nhanh" : "Quick find"
+        let closeChatLabel = isVietnamese ? "Đóng chat" : "Close chat"
 
+        return VStack(spacing: 0) {
+            // Circular Cobalt Icon Badge (matching Stitch v2 23:23)
+            ZStack {
+                Circle()
+                    .fill(ObsidianTokens.primaryContainer)
+                SolarIcon(name: .chatRoundDots, size: 26)
+                    .foregroundStyle(ObsidianTokens.onPrimaryContainer)
+                    .accessibilityHidden(true)
+            }
+            .frame(width: 56, height: 56)
+            .padding(.bottom, 18)
+
+            // Title & Subtitle
             Text(store.l10n.noThreadSelected)
-                .font(.googleSans(size: 20, weight: .bold))
+                .font(.googleSans(size: 22, weight: .semibold))
+                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                 .multilineTextAlignment(.center)
+                .padding(.bottom, 8)
+
+            Text(subtitle)
+                .font(.googleSans(size: 13.5, weight: .regular))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.bottom, 24)
+
+            // Action Buttons (synced with Stitch button styles + hover states)
+            HStack(spacing: 12) {
+                Button {
+                    store.showQuickSwitcher = true
+                } label: {
+                    HStack(spacing: 8) {
+                        SolarIcon(name: .magnifier, size: 15)
+                            .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
+                        Text(searchLabel)
+                    }
+                }
+                .buttonStyle(ObsidianSecondaryButtonStyle())
+
+                Button {
+                    let providers = store.connectedProviders
+                    if let first = providers.first {
+                        store.openNewChat(for: first)
+                    }
+                } label: {
+                    Text(newMessageLabel)
+                }
+                .buttonStyle(ObsidianPrimaryButtonStyle(horizontalPadding: 18))
+            }
+            .padding(.bottom, 24)
+
+            // Shortcut Hint Grid
+            Rectangle()
+                .fill(ObsidianTokens.outlineVariant(colorScheme))
+                .frame(height: 1)
+                .padding(.bottom, 12)
+
+            HStack(spacing: 8) {
+                emptyShortcutTile(label: quickFindLabel, key: "⌘K")
+                emptyShortcutTile(label: closeChatLabel, key: "Esc")
+            }
         }
-        .padding(16)
+        .padding(28)
+        .frame(maxWidth: 440)
+        .background(
+            ObsidianTokens.surfaceLow(colorScheme),
+            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+        }
+        .padding(24)
+    }
+
+    private func emptyShortcutTile(label: String, key: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.googleSans(size: 12, weight: .medium))
+                .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+            Spacer(minLength: 8)
+            Text(key)
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .background(
+            ObsidianTokens.surfaceContainer(colorScheme),
+            in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: ObsidianTokens.Radius.sm, style: .continuous)
+                .strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+        }
     }
 }
 

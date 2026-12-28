@@ -170,11 +170,11 @@ struct LiquidGlassBackground: View {
             if liquidGlassEnabled && !reduceTransparency {
                 ZStack {
                     Rectangle().fill(.ultraThinMaterial)
-                    (colorScheme == .dark ? Color(white: 0.20) : Color(white: 0.95))
-                        .opacity(0.10)
+                    ObsidianTokens.surfaceLowest(colorScheme)
+                        .opacity(colorScheme == .dark ? 0.14 : 0.08)
                 }
             } else {
-                colorScheme == .dark ? Color(white: 0.105) : Color(white: 0.92)
+                ObsidianTokens.surfaceLowest(colorScheme)
             }
         }
         .ignoresSafeArea()
