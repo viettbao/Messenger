@@ -813,7 +813,7 @@ struct MainSplitView: View {
             }
         }
         .padding(28)
-        .frame(maxWidth: 440)
+        .frame(maxWidth: 420)
         .background(
             ObsidianTokens.surfaceLow(colorScheme),
             in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.xl, style: .continuous)

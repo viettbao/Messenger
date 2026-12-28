@@ -505,7 +505,7 @@ final class FastInboxRowCellView: NSTableCellView {
         let height = bounds.height
         guard width > 20, height > 10 else { return }
 
-        let rowRect = CGRect(x: 8, y: 1, width: max(20, width - 16), height: max(20, height - 2))
+        let rowRect = CGRect(x: 6, y: 1, width: max(20, width - 12), height: max(20, height - 2))
         let avatarSize: CGFloat = model.isCompact ? 36 : 40
 
         CATransaction.begin()
@@ -522,7 +522,7 @@ final class FastInboxRowCellView: NSTableCellView {
         hoverOverlayLayer.frame = CGRect(x: max(0, rowRect.width - 90), y: 0, width: 90, height: rowRect.height)
         CATransaction.commit()
 
-        let avatarX = rowRect.minX + 12
+        let avatarX = rowRect.minX + 8
         let avatarY = rowRect.minY + (rowRect.height - avatarSize) * 0.5
         avatarContainer.frame = CGRect(x: avatarX, y: avatarY, width: avatarSize, height: avatarSize)
         CATransaction.begin()
@@ -575,8 +575,8 @@ final class FastInboxRowCellView: NSTableCellView {
             )
         }
 
-        let textLeading = avatarX + avatarSize + 12
-        let trailingLimit = rowRect.maxX - 12 - (model.isSelecting ? 38 : 0)
+        let textLeading = avatarX + avatarSize + 10
+        let trailingLimit = rowRect.maxX - 10 - (model.isSelecting ? 38 : 0)
 
         // Top row: title + pin + warning + timestamp + unread cobalt dot
         var rightCursor = trailingLimit

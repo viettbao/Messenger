@@ -228,8 +228,8 @@ struct SidebarView: View {
                         if store.activeProviderID == .zalo, let zalo = store.zaloSession {
                             ZaloCategoryFilterButton(store: zalo, accounts: store.zaloAdapter?.connectedAccountOptions ?? [],
                                                      accountSelection: $store.zaloInboxAccountIDs)
-                                .padding(.horizontal, 8)
-                                .frame(height: 34)
+                                .padding(.horizontal, 6)
+                                .frame(height: 32)
                                 .background(
                                     ObsidianTokens.surfaceContainer(colorScheme),
                                     in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
@@ -244,9 +244,9 @@ struct SidebarView: View {
                 }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
 
             Rectangle()
                 .fill(Color.primary.opacity(0.08))
@@ -593,20 +593,23 @@ struct SidebarView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.googleSans(size: 12, weight: .medium))
+                    .font(.googleSans(size: 11.5, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
                 if let badgeCount, badgeCount > 0 {
                     Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
                         .foregroundStyle(ObsidianTokens.onPrimaryContainer)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
+                        .padding(.horizontal, 4.5)
+                        .padding(.vertical, 1)
                         .background(ObsidianTokens.primaryContainer, in: Capsule())
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
             .frame(height: 26)
             .background(

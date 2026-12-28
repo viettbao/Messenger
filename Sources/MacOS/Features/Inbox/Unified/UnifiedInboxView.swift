@@ -117,8 +117,8 @@ struct UnifiedInboxView: View {
                        !adapter.connectedStores.isEmpty {
                         ZaloCategoryFilterButton(store: zalo, accounts: adapter.connectedAccountOptions,
                                                  accountSelection: $store.unifiedZaloAccountIDs)
-                            .padding(.horizontal, 8)
-                            .frame(height: 34)
+                            .padding(.horizontal, 6)
+                            .frame(height: 32)
                             .background(
                                 ObsidianTokens.surfaceContainer(colorScheme),
                                 in: RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
@@ -131,16 +131,31 @@ struct UnifiedInboxView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
 
             if store.unifiedConversations.isEmpty && store.isLoadingThreads {
                 ThreadListSkeletonView(count: 9, isCompact: store.bubbleDensity == .compact)
             } else if store.unifiedConversations.isEmpty {
-                Text(store.l10n.inbox.noConversations)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(ObsidianTokens.surfaceContainer(colorScheme))
+                            .overlay {
+                                Circle().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+                            }
+                        SolarIcon(name: .inboxIn, size: 20)
+                            .foregroundStyle(ObsidianTokens.outline(colorScheme))
+                    }
+                    .frame(width: 44, height: 44)
+                    Text(store.l10n.inbox.noConversations)
+                        .font(.googleSans(size: 12.5, weight: .medium))
+                        .foregroundStyle(ObsidianTokens.onSurfaceVariant(colorScheme))
+                        .multilineTextAlignment(.center)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let isCompact = store.bubbleDensity == .compact
                 let rows = buildUnifiedRows(isCompact: isCompact)
@@ -200,20 +215,23 @@ struct UnifiedInboxView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.googleSans(size: 12, weight: .medium))
+                    .font(.googleSans(size: 11.5, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(isSelected ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
                 if let badgeCount, badgeCount > 0 {
                     Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
                         .foregroundStyle(ObsidianTokens.onPrimaryContainer)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
+                        .padding(.horizontal, 4.5)
+                        .padding(.vertical, 1)
                         .background(ObsidianTokens.primaryContainer, in: Capsule())
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
             .frame(height: 26)
             .background(

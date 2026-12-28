@@ -232,40 +232,15 @@ struct ThreadInfoView: View {
     }
 
     private func quickActionButton(icon: SolarIconName, label: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
-        return Button(action: action) {
-            VStack(spacing: 6) {
-                SolarIcon(name: icon, size: 17)
-                    .foregroundStyle(selected ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
-                Text(label)
-                    .font(.googleSans(size: 11.5, weight: .medium))
-                    .foregroundStyle(selected ? ObsidianTokens.primaryAccent(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity)
-            .background(
-                selected ? ObsidianTokens.surfaceHigh(colorScheme) : ObsidianTokens.surfaceContainer(colorScheme),
-                in: shape
-            )
-            .overlay {
-                shape.strokeBorder(
-                    selected ? ObsidianTokens.primaryAccent(colorScheme).opacity(0.5) : ObsidianTokens.outlineVariant(colorScheme),
-                    lineWidth: 1
-                )
-            }
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
+        ThreadInfoQuickActionTile(icon: icon, label: label, selected: selected, action: action)
     }
 
     private func accordionSection(_ section: InfoSection) -> some View {
         let isExpanded = expandedSections.contains(section)
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
         return VStack(alignment: .leading, spacing: 2) {
             Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
+                withAnimation(ObsidianTokens.Motion.overlayTransition) {
                     if isExpanded {
                         expandedSections.remove(section)
                     } else {
@@ -275,32 +250,31 @@ struct ThreadInfoView: View {
             } label: {
                 HStack {
                     Text(section.title(store.l10n))
-                        .font(.googleSans(size: 13.5, weight: .semibold))
-                        .foregroundStyle(.primary)
+                        .font(.googleSans(size: 13, weight: .semibold))
+                        .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                     Spacer()
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ObsidianTokens.outline(colorScheme))
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 44)
+                .frame(height: 38)
                 .background {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.primary.opacity(hoveredSection == section ? 0.06 : 0))
+                    shape.fill(hoveredSection == section ? ObsidianTokens.surfaceContainer(colorScheme) : Color.clear)
                 }
-                .contentShape(Rectangle())
+                .contentShape(shape)
             }
             .buttonStyle(.plain)
             .onHover { hovering in
                 if hovering { hoveredSection = section }
                 else if hoveredSection == section { hoveredSection = nil }
             }
+            .animation(ObsidianTokens.Motion.stateChange, value: hoveredSection == section)
             .zIndex(1)
 
             if isExpanded {
                 sectionContent(section)
-
                     .transition(.opacity)
                     .zIndex(0)
             }
@@ -651,25 +625,88 @@ struct ThreadInfoView: View {
 
     private func memberBadge(_ text: String) -> some View {
         Text(text)
-            .font(.googleSans(size: 9.5, weight: .semibold))
-            .padding(.horizontal, 5)
+            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+            .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
-            .background(Capsule().fill(accent.opacity(0.14)))
-            .foregroundStyle(accent)
+            .background(ObsidianTokens.surfaceHigh(colorScheme), in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
+            }
+            .foregroundStyle(ObsidianTokens.primaryAccent(colorScheme))
+    }
+}
+
+private struct ThreadInfoQuickActionTile: View {
+    let icon: SolarIconName
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.md, style: .continuous)
+        return Button(action: action) {
+            VStack(spacing: 5) {
+                SolarIcon(name: icon, size: 16)
+                    .foregroundStyle(
+                        selected
+                            ? ObsidianTokens.primaryAccent(colorScheme)
+                            : (isHovered ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                    )
+                Text(label)
+                    .font(.googleSans(size: 11, weight: .medium))
+                    .foregroundStyle(
+                        selected
+                            ? ObsidianTokens.primaryAccent(colorScheme)
+                            : (isHovered ? ObsidianTokens.onSurface(colorScheme) : ObsidianTokens.onSurfaceVariant(colorScheme))
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+            }
+            .padding(.vertical, 9)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .background(
+                selected || isHovered
+                    ? ObsidianTokens.surfaceHigh(colorScheme)
+                    : ObsidianTokens.surfaceContainer(colorScheme),
+                in: shape
+            )
+            .overlay {
+                shape.strokeBorder(
+                    selected
+                        ? ObsidianTokens.primaryAccent(colorScheme).opacity(0.55)
+                        : ObsidianTokens.outlineVariant(colorScheme),
+                    lineWidth: 1
+                )
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(ObsidianTokens.Motion.stateChange, value: isHovered)
     }
 }
 
 private struct InfoRow: ViewModifier {
     @State private var hovered = false
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ObsidianTokens.Radius.regular, style: .continuous)
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 18).padding(.trailing, 10)
-            .frame(height: 44)
-            .background(Color.primary.opacity(hovered ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 9))
-            .contentShape(Rectangle())
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .frame(height: 38)
+            .background(
+                hovered ? ObsidianTokens.surfaceContainer(colorScheme) : Color.clear,
+                in: shape
+            )
+            .contentShape(shape)
             .onHover { hovered = $0 }
+            .animation(ObsidianTokens.Motion.stateChange, value: hovered)
     }
 }
 

@@ -34,10 +34,17 @@ struct WorkspaceTopBarView: View {
                     settingsButton
                 }
             }
-            .padding(.trailing, 12)
+            .padding(.trailing, ObsidianTokens.Layout.panelGap)
         }
         .frame(maxWidth: .infinity)
         .frame(height: ObsidianTokens.Layout.titleBarHeight)
+        .background {
+            WindowTrafficLightAligner(
+                titleBarHeight: ObsidianTokens.Layout.titleBarHeight,
+                leadingPadding: 14
+            )
+            .allowsHitTesting(false)
+        }
         .ignoresSafeArea(.container, edges: .top)
     }
 
@@ -183,9 +190,9 @@ struct WorkspaceTopBarView: View {
                     .foregroundStyle(ObsidianTokens.onSurface(colorScheme))
                     .lineLimit(1)
             }
-            .padding(.leading, 5)
-            .padding(.trailing, 10)
-            .frame(height: 30)
+            .padding(.leading, 6)
+            .padding(.trailing, 11)
+            .frame(height: 32)
             .background(ObsidianTokens.surfaceLow(colorScheme), in: Capsule())
             .overlay {
                 Capsule().strokeBorder(ObsidianTokens.outlineVariant(colorScheme), lineWidth: 1)
@@ -229,12 +236,81 @@ struct WorkspaceTopBarView: View {
         }
         .buttonStyle(
             ObsidianIconButtonStyle(
-                size: 30,
+                size: 32,
                 cornerRadius: ObsidianTokens.Radius.regular,
                 isActive: isSettingsOpen
             )
         )
         .help(store.l10n.common.settings)
         .accessibilityLabel(store.l10n.common.settings)
+    }
+}
+
+/// Vertically centers the macOS traffic light buttons inside the custom Topbar height
+/// and aligns their leading inset with the floating panel margin.
+private struct WindowTrafficLightAligner: NSViewRepresentable {
+    let titleBarHeight: CGFloat
+    let leadingPadding: CGFloat
+
+    func makeNSView(context: Context) -> AlignerView {
+        let view = AlignerView()
+        view.titleBarHeight = titleBarHeight
+        view.leadingPadding = leadingPadding
+        return view
+    }
+
+    func updateNSView(_ nsView: AlignerView, context: Context) {
+        nsView.titleBarHeight = titleBarHeight
+        nsView.leadingPadding = leadingPadding
+        nsView.realign()
+    }
+
+    final class AlignerView: NSView {
+        var titleBarHeight: CGFloat = 48
+        var leadingPadding: CGFloat = 14
+        private nonisolated(unsafe) var resizeToken: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let token = resizeToken {
+                NotificationCenter.default.removeObserver(token)
+                resizeToken = nil
+            }
+            guard let window else { return }
+            resizeToken = NotificationCenter.default.addObserver(
+                forName: NSWindow.didResizeNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.realign() }
+            }
+            DispatchQueue.main.async { [weak self] in self?.realign() }
+        }
+
+        deinit {
+            if let token = resizeToken {
+                NotificationCenter.default.removeObserver(token)
+            }
+        }
+
+        func realign() {
+            guard let window,
+                  let closeBtn = window.standardWindowButton(.closeButton),
+                  let miniBtn = window.standardWindowButton(.miniaturizeButton),
+                  let zoomBtn = window.standardWindowButton(.zoomButton),
+                  let titlebarView = closeBtn.superview else { return }
+            let spacing: CGFloat = 8
+            let buttonHeight = closeBtn.frame.height
+            let targetY = titlebarView.bounds.height - (titleBarHeight + buttonHeight) * 0.5
+            let buttons = [closeBtn, miniBtn, zoomBtn]
+            var cursorX = leadingPadding
+            for btn in buttons {
+                var frame = btn.frame
+                frame.origin.x = round(cursorX)
+                frame.origin.y = round(max(0, targetY))
+                btn.setFrameOrigin(frame.origin)
+                cursorX += frame.width + spacing
+            }
+        }
     }
 }

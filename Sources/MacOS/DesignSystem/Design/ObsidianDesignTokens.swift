@@ -111,10 +111,10 @@ enum ObsidianTokens {
     // MARK: - Dimensions
 
     enum Layout {
-        static let titleBarHeight: CGFloat = 40
+        static let titleBarHeight: CGFloat = 48
         static let railCollapsedWidth: CGFloat = 64
         static let railExpandedWidth: CGFloat = 190
-        static let defaultSidebarWidth: CGFloat = 280
+        static let defaultSidebarWidth: CGFloat = 290
         static let threadInfoWidth: CGFloat = 280
         static let panelGap: CGFloat = 8
     }
